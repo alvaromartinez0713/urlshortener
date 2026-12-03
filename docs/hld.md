@@ -8,10 +8,7 @@ diagrams below.
 
 | View | Artifact |
 | --- | --- |
-| System context (C4 L1) | `docs/diagrams/c1-context.excalidraw` |
-| Containers (C4 L2) | `docs/diagrams/c2-container.excalidraw` |
-| Components (C4 L3) | `docs/diagrams/c3-components.excalidraw` |
-| Hexagonal overview | `docs/diagrams/overview-hexagonal.excalidraw` |
+| Architecture diagram | `docs/architecture.excalidraw` (+ `architecture-preview.png`) |
 | Decision records | `docs/decisions.md` (ADR-001..003) |
 
 ## 1. Purpose and scope
@@ -46,6 +43,7 @@ core-owned port; adapters are dumb translators. Boundaries are business
 capabilities (slices), not technical layers.
 
 ```
+cmd/api/               # minimal main: invokes app.Run
 internal/
 ├── shorturl/            # DOMAIN (shared kernel)
 │   ├── shorturl.go      #   ShortURL entity: validate + code assignment in constructor;
@@ -73,6 +71,7 @@ internal/
     ├── httpx/           #   RFC 9457 problem builder + ProblemError
     ├── logx/            #   context-aware slog handler (request_id injection)
     └── requestid/       #   id generation, sanitization, ctx key
+internal/testsupport/   # test-only: shared testcontainers Postgres
 ```
 
 Use cases are transport-agnostic (written as if serving a CLI or gRPC) and
@@ -85,7 +84,8 @@ adapters own failure observability.
 Single table (S6):
 
 ```sql
-urls(id bigserial PK, code text UNIQUE NOT NULL, long_url text NOT NULL,
+urls(id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY, -- modern spelling of bigserial semantics
+     code text UNIQUE NOT NULL, long_url text NOT NULL,
      created_at timestamptz NOT NULL default now())
 ```
 
@@ -106,7 +106,7 @@ urls(id bigserial PK, code text UNIQUE NOT NULL, long_url text NOT NULL,
 
 All errors are RFC 9457 problem documents (`application/problem+json`) with
 `type` URIs, `title`, `status`, `detail`, `instance`, and extension support.
-The problem `instance` id is the request correlation id.
+The problem `instance` id is `<request path>#<request correlation id>`.
 
 ## 6. Key flows
 
@@ -124,14 +124,17 @@ only degrades performance.
 ## 7. Cross-cutting design
 
 - **Request correlation (S30/S31):** every request gets a server-generated
-  id (`requestid` middleware, first in the chain) returned as `X-Request-ID`
-  and injected into every slog record via a context-aware handler; the
-  problem `instance` reuses it, so one id greps the whole request. A
+  id (`requestid` middleware) returned as `X-Request-ID` and injected into
+  every slog record via a context-aware handler; the problem `instance`
+  reuses it, so one id greps the whole request. A
   sanitized incoming `X-Request-ID` is preserved separately as
   `client_request_id` — the client never chooses the internal id (spoofing
   and log injection are closed by construction).
 - **Centralized error handling (S13, ADR-003):** middleware chain
-  Recovery → RequestID → ProblemRenderer → RequestLogger. Handlers only
+  Recovery → RequestID → RequestLogger → ProblemRenderer (outermost first;
+  the access logger sits OUTSIDE the error middleware so its line records
+  the FINAL status; ProblemRenderer is INNERMOST, the single error choke
+  point). Handlers only
   attach errors (`c.Error()`); one middleware renders and logs everything.
   Taxonomy: 4xx = WARN with mapped user-safe detail; 5xx = ERROR with full
   cause chain (including `errors.Join` trees) + generic problem to the user;
@@ -141,6 +144,7 @@ only degrades performance.
 - **Configuration (S14/S23):** one `Config` struct, one env reader;
   `DATABASE_URL` required, `PORT`/`CACHE_TTL`/`CACHE_MAX_ENTRIES` validated
   at config time — garbage fails before Listen, never mid-request.
+  `BASE_URL` is optional and defaults to `http://localhost:<PORT>`.
 
 ## 8. Testing strategy (ADR-002)
 

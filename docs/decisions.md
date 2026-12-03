@@ -72,8 +72,7 @@ design fits in one head (Specs S1–S8, Log L1–L6 of `odd/tasks/urlshortener-m
 ### References
 
 - `odd/tasks/urlshortener-mvp.md` (Specs S1–S8, Log L1–L6)
-- `docs/diagrams/c1-context.png`, `docs/diagrams/c2-container.png`,
-  `docs/diagrams/c3-components.png`, `docs/diagrams/overview-hexagonal.png`
+- `docs/architecture.excalidraw` (and `architecture-preview.png`)
 
 ## ADR-002: Testing pillars and conventions
 
@@ -160,7 +159,8 @@ must never be conflated.
 - **One choke point: an error middleware renders and logs every failure**
   (S13). Handlers attach errors via gin's `c.Error()` with an
   `httpx.ProblemError` and return — they contain no error rendering and no
-  error logging. `internal/api/middleware.ErrorHandler` is the single place
+  error logging. `internal/api/middleware.ProblemRenderer` (formerly the ErrorHandler of the
+pre-S32 split; record S32) is the single place
   that renders error responses and emits error records, so a handler cannot
   forget to log, and nothing can leak internals by accident. Success bodies
   (201 JSON, 301 redirect) remain the only responses handlers write.
@@ -192,16 +192,20 @@ must never be conflated.
   `gin.Recovery()` is kept as the OUTERMOST panic barrier — a panic becomes a
   500 and a stack trace in Recovery's own log before any other middleware
   inspects the request (Recovery never attaches a `c.Error`).
-- **Middleware order: Recovery → ErrorHandler → RequestLogger**, outermost
-  first. Recovery must contain panics before anyone else looks; the error
-  handler must see every error attached below it; the access logger sits
-  innermost so its latency measures the application chain and its INFO line
-  precedes the error record of the same request (chronological correlation).
-  NoRoute writes its 404 problem directly — there is nothing to classify, so
-  no double render.
+- **Middleware order: Recovery → RequestID → RequestLogger →
+  ProblemRenderer, outermost first** (live-smoke reorder, Log L13).
+  Recovery must contain panics before anyone else looks. RequestID resolves
+  the correlation id so everything beneath sees it. RequestLogger sits
+  OUTSIDE the error middleware so its INFO line is written AFTER the response
+  is finalized and records the FINAL status of every request (an error
+  response logged as 200 would make the access log useless). ProblemRenderer
+  is INNERMOST as the single error choke point: it sees every error attached
+  by the handlers it wraps and logs the full cause chain before the access
+  line is written. NoRoute writes its 404 problem directly — there is nothing
+  to classify, so no double render.
 - **Middleware lives in `internal/api/middleware`** (a subpackage of the api
   layer). Slice-internal tests (`package shorten`) wire the real
-  `ErrorHandler` into their test routers; a subpackage keeps that legal
+  `ProblemRenderer` into their test routers; a subpackage keeps that legal
   without an import cycle (the `api` package imports the slices).
 
 ### Consequences and trade-offs
@@ -227,5 +231,7 @@ must never be conflated.
 - `odd/tasks/urlshortener-mvp.md` (Spec S13, S8, S9; Log L12; task T12)
 - ADR-001 (hexagonal boundary: middleware is adapter-side), ADR-002
   (behavior-only tests for the middleware contract)
-- `internal/api/middleware/middleware.go` (the choke point),
+- `internal/api/middleware/problem_renderer.go` (the choke point; the
+  pre-S32 single `middleware.go` was split into `doc.go`, `requestid.go`,
+  `request_logger.go`, `problem_renderer.go`),
   `internal/platform/httpx/problemerror.go` (the two-audiences wrapper)
