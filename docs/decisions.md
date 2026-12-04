@@ -234,7 +234,7 @@ pre-S32 split; record S32) is the single place
 - ADR-001 (hexagonal boundary: middleware is adapter-side), ADR-002
   (behavior-only tests for the middleware contract)
 - `internal/api/middleware/problem_renderer.go` (the choke point; the
-  pre-S32 single `middleware.go` was split into `doc.go`, `requestid.go`,
+  pre-S32 single `middleware.go` was split into `requestid.go`,
   `request_logger.go`, `problem_renderer.go`),
   `internal/platform/httpx/problemerror.go` (the two-audiences wrapper)
 

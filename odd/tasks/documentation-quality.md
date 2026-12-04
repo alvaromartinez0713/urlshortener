@@ -37,3 +37,34 @@ L1: "quiero que limpies todo el proyecto de todos esos comentarios, dejar
     solo comentarios que se puedan usar para aplicaciones que tomen los
     comentarios como documentacion el resto me parece innecesario,
     prefiero que mejores la documentacion que hay en docs"
+
+## Specs (addendum — stricter rule, supersedes the 30-40% target)
+
+S6: "pero yo veo todo igual todavia ese monto de comentarios en todo el
+    codigo y en los metodos y en los archivos no hiciste nada?" — the
+    previous pass kept too much. The rule is now absolute: a comment
+    exists ONLY if a doc generator renders it as documentation. That means
+    exactly two kinds may exist:
+      (a) the package doc comment, one line;
+      (b) one line per EXPORTED declaration (godoc shows it).
+    Nothing else. Specifically forbidden, with no exceptions:
+      - any comment inside a function body;
+      - doc comments on unexported declarations (godoc hides them);
+      - rationale, trade-offs, design justification, examples, history,
+        consequences, "why X not Y" in code — that belongs in docs/;
+      - field-by-field comments on unexported struct fields;
+      - restating a signature, a type, or an error name in prose.
+
+S7: Exported doc lines are plain statements of what the thing IS or DOES,
+    one sentence, no argument. `ErrNotFound is returned when no stored
+    code matches the Code.`
+
+## Tasks
+
+T6 S6-S7: re-sweep all Go files to the absolute rule (this supersedes T1-T3).
+T7 S2: move any rationale still worth keeping from the re-sweep into docs/.
+
+## Log
+
+L2: "pero yo veo todo igual todavia ese monto de comentarios en todo el codigo
+    y en los metodos y en los archivos no hiciste nada?"

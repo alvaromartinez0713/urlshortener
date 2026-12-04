@@ -7,51 +7,39 @@ import (
 	kinds "urlshortener/internal/errors"
 )
 
-// The Base62 alphabet shared by the encoder and the shape rule: both
-// rules are defined over this constant so they never drift.
 const (
 	base62Alphabet = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
 
-	// Base62Base is the radix of the alphabet.
+	// Base62Base is the radix of the Base62 alphabet.
 	Base62Base = uint64(len(base62Alphabet))
 
-	// errInvalidCodeShape is fixed user-safe text; raw input travels only
-	// in wrapped chains (logs).
 	errInvalidCodeShape = shapeError("the provided value is not a valid short code")
 )
 
-// shapeError is the Kinded failure of a code-shape rule: fixed text;
-// raw offending input travels only in wrapped chains (logs).
 type shapeError string
 
 func (e shapeError) Error() string         { return string(e) }
 func (e shapeError) ErrorKind() kinds.Kind { return kinds.Validation }
 
-// Base62Encode renders a sequence value as a Base62 string over
-// base62Alphabet. Base62Encode(0) returns "0", so callers never
-// special-case zero. It is a pure function of its input — the same
-// sequence always yields the same code.
+// Base62Encode renders a sequence value as its Base62 string, returning "0" for zero.
 func Base62Encode(value uint64) string {
 	if value == 0 {
 		return string(base62Alphabet[0])
 	}
 
-	digits := make([]byte, 0, 11) // max uint64 needs 11 base62 digits
+	digits := make([]byte, 0, 11)
 	for value > 0 {
 		digits = append(digits, base62Alphabet[value%Base62Base])
 		value /= Base62Base
 	}
 
-	// Digits were produced least-significant first; reverse in place.
 	for i, j := 0, len(digits)-1; i < j; i, j = i+1, j-1 {
 		digits[i], digits[j] = digits[j], digits[i]
 	}
 	return string(digits)
 }
 
-// IsPossibleCode reports whether code could have been produced by
-// Base62Encode: non-empty and entirely over base62Alphabet. It is the
-// shape predicate of the slice.
+// IsPossibleCode reports whether code could have been produced by Base62Encode.
 func IsPossibleCode(code string) bool {
 	if code == "" {
 		return false
@@ -64,9 +52,7 @@ func IsPossibleCode(code string) bool {
 	return true
 }
 
-// ValidateShape returns nil when code could have been produced by
-// Base62Encode, and a Kinded shapeError otherwise (the error side of
-// IsPossibleCode).
+// ValidateShape returns nil when code could have been produced by Base62Encode, and a Kinded error otherwise.
 func ValidateShape(code string) error {
 	if IsPossibleCode(code) {
 		return nil
@@ -87,13 +73,11 @@ func NewCode(raw string) (Code, error) {
 	return Code{value: raw}, nil
 }
 
-// String returns the validated code text. Immutable.
+// String returns the validated code text.
 func (c Code) String() string { return c.value }
 
-// NewCodeFromSequenceOutput builds a Code from a string that IS the
-// output of Base62Encode, so shape validation cannot fail.
+// NewCodeFromSequenceOutput builds a Code from the output of Base62Encode without re-validating.
 func NewCodeFromSequenceOutput(encoded string) Code { return Code{value: encoded} }
 
-// NewCodeStored builds a Code from a stored value (trusted rehydration);
-// shape is assumed from the write-time rules.
+// NewCodeStored builds a Code from a stored value without re-validating.
 func NewCodeStored(storedValue string) Code { return Code{value: storedValue} }

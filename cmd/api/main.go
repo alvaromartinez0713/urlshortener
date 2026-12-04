@@ -1,6 +1,4 @@
-// Command api is the process entry point and composition root: it wires the
-// logger, configuration, database, use cases and router, then runs the HTTP
-// server until shutdown. It contains no business logic.
+// Command api is the process entry point and composition root of the API server.
 package main
 
 import (
@@ -33,8 +31,6 @@ import (
 )
 
 func main() {
-	// Install the default logger before anything can fail, so config
-	// errors already log as structured records.
 	logger := newLogger()
 
 	if err := run(logger); err != nil {
@@ -43,9 +39,6 @@ func main() {
 	}
 }
 
-// run bootstraps the application and blocks until the server stops,
-// returning the terminal outcome. It takes no context: the process owns its
-// own lifetime, listening for SIGINT/SIGTERM itself.
 func run(logger *slog.Logger) error {
 	cfg, err := config.Load()
 	if err != nil {
@@ -64,8 +57,6 @@ func run(logger *slog.Logger) error {
 	return serve(logger, router, cfg.Port)
 }
 
-// applyEnv maps the environment onto framework-facing defaults: the gin
-// mode and, in prod, the logger level.
 func applyEnv(logger *slog.Logger, env config.Environment) {
 	switch env {
 	case config.EnvDev:
@@ -76,18 +67,12 @@ func applyEnv(logger *slog.Logger, env config.Environment) {
 	}
 }
 
-// newLogger builds the structured JSON logger and installs it as the process
-// default. Its level is live (config.SetWarnLevel), and config.Wrap adds each
-// request's id to the records logged with that request's context.
 func newLogger() *slog.Logger {
 	logger := slog.New(config.Wrap(slog.NewJSONHandler(os.Stdout, config.LogOptions())))
 	slog.SetDefault(logger)
 	return logger
 }
 
-// connectDatabase connects with a hard 5s budget — a slower database counts
-// as down at startup — then runs migrations under their own deadline. Errors
-// are wrapped with %w so callers can errors.Is/As through them.
 func connectDatabase(databaseURL string) (*pgxpool.Pool, error) {
 	connectCtx, cancelConnect := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancelConnect()
@@ -105,10 +90,6 @@ func connectDatabase(databaseURL string) (*pgxpool.Pool, error) {
 	return pool, nil
 }
 
-// buildRouter composes the application: one postgres adapter implements
-// every slice-owned interface (shorten's Repository, CodeGenerator;
-// redirect's Finder) and one cache.Memory backs redirect's Cache. This is
-// the single place those technology choices are made.
 func buildRouter(logger *slog.Logger, pool *pgxpool.Pool, baseURL string, cacheTTL time.Duration, cacheMaxEntries int) http.Handler {
 	shortenRepo := shortendata.NewPostgresRepository(pool)
 	cacheAdapter := cachecfg.NewMemory(cacheTTL, cacheMaxEntries)
@@ -122,8 +103,6 @@ func buildRouter(logger *slog.Logger, pool *pgxpool.Pool, baseURL string, cacheT
 	return router
 }
 
-// serve runs the HTTP server until SIGINT/SIGTERM or a listen error, and
-// shuts down gracefully within a 10s budget.
 func serve(logger *slog.Logger, handler http.Handler, port string) error {
 	srv := &http.Server{
 		Addr:              ":" + port,

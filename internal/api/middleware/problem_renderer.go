@@ -1,3 +1,4 @@
+// Package middleware holds the api layer's cross-cutting HTTP middleware.
 package middleware
 
 import (
@@ -12,14 +13,7 @@ import (
 	kinds "urlshortener/internal/errors"
 )
 
-// ProblemRenderer is the centralized error middleware: after the handler
-// chain returns, each error attached via c.Error is classified by the
-// transport-neutral taxonomy (kinds.KindOf) and rendered by
-// presenter.ProblemFor — user-safe text for client kinds, the canonical
-// generic 500 for Internal and unknown provenance. Every attached error
-// is logged in attachment order; the rendered response is the last one
-// (last-wins, c.Errors.Last). With no error attached it does nothing.
-// A nil logger falls back to slog.Default.
+// ProblemRenderer is the error middleware that renders attached errors as problem documents and logs each one.
 func ProblemRenderer(logger *slog.Logger) gin.HandlerFunc {
 	if logger == nil {
 		logger = slog.Default()
@@ -42,9 +36,6 @@ func ProblemRenderer(logger *slog.Logger) gin.HandlerFunc {
 	}
 }
 
-// logFailure emits one structured record for a failed request: WARN for
-// client-class (4xx) failures, ERROR for 5xx and unknown-provenance
-// errors.
 func logFailure(c *gin.Context, logger *slog.Logger, err error) {
 	kind, classified := kinds.KindOf(err)
 	status := http.StatusInternalServerError
@@ -64,10 +55,6 @@ func logFailure(c *gin.Context, logger *slog.Logger, err error) {
 	)
 }
 
-// causeChain flattens err's full cause tree into one string:
-// errors.Join branches (Unwrap() []error) are walked depth-first, so a
-// joined cause is never truncated — fmt's %v prints only the outermost
-// message.
 func causeChain(err error) string {
 	var msgs []string
 	var walk func(error)

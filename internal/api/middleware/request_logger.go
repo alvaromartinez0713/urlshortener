@@ -7,10 +7,7 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// RequestLogger emits one INFO access line per request (method, path,
-// status, latency, client IP), registered outside the error middleware
-// so it records the final status. A nil logger falls back to
-// slog.Default.
+// RequestLogger emits one structured access line per request.
 func RequestLogger(logger *slog.Logger) gin.HandlerFunc {
 	if logger == nil {
 		logger = slog.Default()

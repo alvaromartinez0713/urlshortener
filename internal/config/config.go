@@ -1,6 +1,4 @@
-// Package config is the process's single environment reader: every
-// deployment setting enters through Load and flows down as plain values.
-// No other package may call os.Getenv or re-implement env fallbacks.
+// Package config is the single reader of the process's environment settings.
 package config
 
 import (
@@ -11,45 +9,37 @@ import (
 	"time"
 )
 
-// Environment names a deployment target that framework-facing knobs (gin
-// mode, log level) are derived from.
+// Environment names a deployment target.
 type Environment string
 
+// EnvDev and EnvProd are the supported deployment environments.
 const (
 	EnvDev  Environment = "dev"
 	EnvProd Environment = "prod"
 )
 
-// Config holds the process-level settings Load reads from the environment.
-// It is constructed only in the composition root.
+// Config holds the process-level settings read from the environment.
 type Config struct {
-	// Env is the deployment target (APP_ENV, default dev, must be dev or
-	// prod); garbage fails Load.
+	// Env is the deployment target from APP_ENV (dev or prod).
 	Env Environment
 
-	// Port is the TCP listen port (PORT, default 8080, must be 1-65535).
+	// Port is the TCP listen port from PORT (default 8080).
 	Port string
 
-	// DatabaseURL is the PostgreSQL connection string (DATABASE_URL,
-	// required).
+	// DatabaseURL is the PostgreSQL connection string from DATABASE_URL.
 	DatabaseURL string
 
-	// BaseURL is the public origin of generated short URLs (BASE_URL,
-	// default "http://localhost:"+Port).
+	// BaseURL is the public origin of generated short URLs from BASE_URL.
 	BaseURL string
 
-	// CacheTTL is the expiry of in-memory redirect-cache entries (CACHE_TTL,
-	// a Go duration string, default 5m). Codes are immutable, so it bounds
-	// memory, not consistency.
+	// CacheTTL is the redirect-cache expiry from CACHE_TTL (default 5m).
 	CacheTTL time.Duration
 
-	// CacheMaxEntries is the cap on distinct cached codes (CACHE_MAX_ENTRIES,
-	// default 10000, positive).
+	// CacheMaxEntries is the cap on distinct cached codes from CACHE_MAX_ENTRIES (default 10000).
 	CacheMaxEntries int
 }
 
-// Load reads configuration from the environment. Missing or malformed
-// required values are errors: the process refuses to start half-configured.
+// Load reads configuration from the environment, returning an error for missing or malformed values.
 func Load() (Config, error) {
 	env := Environment(envOr("APP_ENV", string(EnvDev)))
 	if env != EnvDev && env != EnvProd {
@@ -91,9 +81,6 @@ func Load() (Config, error) {
 	return cfg, nil
 }
 
-// validatePort accepts a decimal integer TCP port in [1, 65535]. Port 0 is
-// rejected because an OS-assigned random port cannot match the configured
-// BaseURL.
 func validatePort(port string) error {
 	n, err := strconv.Atoi(port)
 	if err != nil {
@@ -105,7 +92,6 @@ func validatePort(port string) error {
 	return nil
 }
 
-// envOr returns the env value for key, or fallback when unset or empty.
 func envOr(key, fallback string) string {
 	if v := os.Getenv(key); v != "" {
 		return v
