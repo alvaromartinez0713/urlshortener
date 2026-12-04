@@ -9,10 +9,11 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"urlshortener/internal/api/presenter"
+
 	"urlshortener/internal/api/middleware"
-	"urlshortener/internal/platform/httpx"
-	"urlshortener/internal/redirect"
-	"urlshortener/internal/shorten"
+	redirectapi "urlshortener/internal/redirect/api"
+	shortenapi "urlshortener/internal/shorten/api"
 )
 
 // NewRouter builds the Gin engine with the base middleware stack (S13),
@@ -66,15 +67,15 @@ func NewRouter(logger *slog.Logger) *gin.Engine {
 // The api package owns all route registration; the composition root only
 // constructs the slice's handler and hands it over. No business logic
 // here — each handler owns that boundary.
-func MountShorten(router *gin.Engine, h *shorten.Handler) {
-	router.POST("/shorten", h.Shorten)
+func MountShorten(router *gin.Engine, h *shortenapi.Handler) {
+	router.POST("/shorten", h.Create)
 }
 
 // MountRedirect registers the redirect slice's route on the engine (T5):
 // GET /:code. Static siblings in the GET tree ("/healthz") and the POST
 // "/shorten" route coexist with the :code param segment in modern Gin's
 // routing tree.
-func MountRedirect(router *gin.Engine, h *redirect.Handler) {
+func MountRedirect(router *gin.Engine, h *redirectapi.Handler) {
 	router.GET("/:code", h.Redirect)
 }
 
@@ -85,11 +86,11 @@ func handleHealthz(c *gin.Context) {
 }
 
 // handleProblemNotFound answers unknown routes with an RFC 9457
-// problem details document rendered by the shared httpx builder (S8/S9).
+// problem details document rendered by the shared problem builder (S8/S9).
 func handleProblemNotFound(c *gin.Context) {
-	httpx.WriteProblem(c, httpx.Problem{
+	presenter.WriteProblem(c, presenter.Problem{
 		Status: http.StatusNotFound,
-		Type:   httpx.TypeURI("route-not-found"),
+		Type:   presenter.TypeURI("route-not-found"),
 		Detail: "the requested route does not exist",
 	})
 }

@@ -118,3 +118,7 @@ L2: User (this change, verbatim sequences detailed in S1–S16): "bien
     perfecto ahora quiero revisar la carpeta config..."; "si" — approved
     migration on branch refactor/standard-layout-v11, commits per work
     unit, push/PR remains user decision.
+L3: T2 committed a769d29 (555-line slice — boundary recorded). internal/app
+    absorbed; APP_ENV {dev,prod} added with gin mode + WARN-level prod
+    behavior per approved S4; config/logx/requestid in standard homes;
+    platform/{cache,postgres,httpx} untouched awaiting T3/T4/T5/T6.

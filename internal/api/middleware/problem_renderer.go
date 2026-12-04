@@ -1,28 +1,25 @@
 package middleware
 
 import (
-	"errors"
+	stderrors "errors"
 	"log/slog"
 	"net/http"
 	"strings"
 
 	"github.com/gin-gonic/gin"
 
-	"urlshortener/internal/platform/httpx"
+	"urlshortener/internal/api/presenter"
+	kinds "urlshortener/internal/errors"
 )
 
 // ProblemRenderer is the centralized error middleware (S13, ADR-003;
 // S18 renames it for what it does: render the attached problems). After
 // the handler chain returns it inspects gin's attached errors (c.Error):
 //
-//   - httpx.ProblemError: the slice already mapped the failure to a
-//     user-safe problem. Render that problem (if no response was written
-//     yet) and log: WARN for client-class failures (status < 500), ERROR
-//     for infrastructure failures (status >= 500), always with method,
-//     path, status, the mapped detail and the FULL cause chain.
-//   - any other error: provenance unknown — log ERROR with the full
-//     chain + request context and render the canonical generic 500
-//     problem (S17). The internal text never reaches the user.
+//   - any attached error: classified by the transport-Neutral taxonomy
+//     (kinds.KindOf); the central mapper ProblemFor builds the document:
+//     the classified sentinel's user-safe text for client kinds, the
+//     canonical generic 500 for Internal and unknown provenance.
 //   - EVERY attached error is logged (S18): a request with multiple
 //     c.Error attachments produces one failure record each, in
 //     attachment order; the rendered response is the LAST attached
@@ -47,19 +44,9 @@ func ProblemRenderer(logger *slog.Logger) gin.HandlerFunc {
 
 		// Render the LAST attached error (last-wins).
 		err := c.Errors.Last().Err
-		var pe *httpx.ProblemError
-		if !errors.As(err, &pe) {
-			// Plain error of unknown provenance: the canonical generic
-			// 500 for the user (S17), full chain already logged.
-			if !c.Writer.Written() {
-				httpx.WriteProblem(c, httpx.GenericInternalProblem())
-			}
-			return
-		}
-		// Never append a body to an already-written response (e.g. an
-		// error attached after c.Redirect).
+		kind, classified := kinds.KindOf(err)
 		if !c.Writer.Written() {
-			httpx.WriteProblem(c, pe.Problem)
+			presenter.WriteProblem(c, presenter.ProblemFor(kind, classified))
 		}
 	}
 }
@@ -70,10 +57,10 @@ func ProblemRenderer(logger *slog.Logger) gin.HandlerFunc {
 // Attrs: method, path, status, the mapped (user-safe) detail and the full
 // cause chain — everything the team needs, nothing the user gets.
 func logFailure(c *gin.Context, logger *slog.Logger, err error) {
+	kind, classified := kinds.KindOf(err)
 	status := http.StatusInternalServerError
-	var pe *httpx.ProblemError
-	if errors.As(err, &pe) {
-		status = pe.Problem.Status
+	if classified != nil {
+		status = presenter.ProblemFor(kind, classified).Status
 	}
 	level := slog.LevelError
 	if status < 500 {
@@ -108,7 +95,7 @@ func causeChain(err error) string {
 			}
 			return
 		}
-		walk(errors.Unwrap(e))
+		walk(stderrors.Unwrap(e))
 	}
 	walk(err)
 	return strings.Join(msgs, ": ")

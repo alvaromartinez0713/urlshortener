@@ -20,12 +20,19 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	cachecfg "urlshortener/internal/drivers/cache"
+	"urlshortener/internal/drivers/postgres"
+
 	"urlshortener/internal/api"
 	"urlshortener/internal/config"
-	"urlshortener/internal/platform/cache"
-	"urlshortener/internal/platform/postgres"
+
 	"urlshortener/internal/redirect"
+	redirectapi "urlshortener/internal/redirect/api"
+	redirectdata "urlshortener/internal/redirect/data"
+
 	"urlshortener/internal/shorten"
+	shortenapi "urlshortener/internal/shorten/api"
+	shortendata "urlshortener/internal/shorten/data"
 )
 
 func main() {
@@ -119,14 +126,15 @@ func connectDatabase(databaseURL string) (*pgxpool.Pool, error) {
 // the composition root is the single place that decides WHICH cache
 // engine backs the redirect slice's Cache interface.
 func buildRouter(logger *slog.Logger, pool *pgxpool.Pool, baseURL string, cacheTTL time.Duration, cacheMaxEntries int) http.Handler {
-	adapter := postgres.New(pool)
-	cacheAdapter := cache.NewMemory(cacheTTL, cacheMaxEntries)
-	shortenUseCase := shorten.NewUseCase(adapter, adapter)
-	redirectUseCase := redirect.NewUseCase(adapter, cacheAdapter)
+	shortenRepo := shortendata.NewPostgresRepository(pool)
+	cacheAdapter := cachecfg.NewMemory(cacheTTL, cacheMaxEntries)
+	shortenUseCase := shorten.NewUseCase(shortenRepo, shortenRepo)
+	redirectRepo := redirectdata.NewPostgresFinder(pool)
+	redirectUseCase := redirect.NewUseCase(redirectRepo, cacheAdapter)
 
 	router := api.NewRouter(logger)
-	api.MountShorten(router, shorten.NewHandler(shortenUseCase, baseURL))
-	api.MountRedirect(router, redirect.NewHandler(redirectUseCase))
+	api.MountShorten(router, shortenapi.NewHandler(shortenUseCase, baseURL))
+	api.MountRedirect(router, redirectapi.NewHandler(redirectUseCase))
 	return router
 }
 
