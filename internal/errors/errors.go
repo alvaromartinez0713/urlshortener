@@ -69,8 +69,8 @@ type declared struct {
 	msg  string
 }
 
-func (e declared) Error() string     { return e.msg }
-func (e declared) ErrorKind() Kind   { return e.kind }
+func (e declared) Error() string   { return e.msg }
+func (e declared) ErrorKind() Kind { return e.kind }
 
 // Declare returns a transport-neutral error with its intention attached.
 // Use it for classification known OUTSIDE the domain (transport-shaped

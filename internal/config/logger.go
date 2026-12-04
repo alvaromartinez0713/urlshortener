@@ -13,7 +13,7 @@ package config
 import (
 	"context"
 	"log/slog"
-	
+
 	"urlshortener/internal/api/middleware/requestid"
 )
 
