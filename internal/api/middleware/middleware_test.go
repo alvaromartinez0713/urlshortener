@@ -22,7 +22,7 @@ import (
 
 	"urlshortener/internal/api/middleware"
 	"urlshortener/internal/platform/httpx"
-	"urlshortener/internal/platform/logx"
+	"urlshortener/internal/config"
 )
 
 // record is one captured slog record with its attributes materialized.
@@ -361,7 +361,7 @@ func TestRequestIDCorrelatesHeaderAndBothLogRecords(t *testing.T) {
 	// One request: the response header, the INFO access record and the
 	// WARN failure record must all carry the SAME request id.
 	capture := &captureHandler{}
-	logger := slog.New(logx.Wrap(capture))
+	logger := slog.New(config.Wrap(capture))
 	router := newCorrelatedRouter(logger)
 
 	rec := httptest.NewRecorder()
@@ -397,7 +397,7 @@ func TestRequestIDCorrelatesHeaderAndBothLogRecords(t *testing.T) {
 // log record carry the SERVER-GENERATED internal id.
 func TestRequestIDClientHeaderNeverChoosesInternalID(t *testing.T) {
 	capture := &captureHandler{}
-	logger := slog.New(logx.Wrap(capture))
+	logger := slog.New(config.Wrap(capture))
 	router := newCorrelatedRouter(logger)
 
 	req := httptest.NewRequest(http.MethodGet, "/thing", nil)
@@ -437,7 +437,7 @@ func TestRequestIDRejectsInvalidIncomingHeader(t *testing.T) {
 	// be echoed back anywhere (S31): a fresh internal id is generated AND
 	// no client_request_id exists at all.
 	capture := &captureHandler{}
-	logger := slog.New(logx.Wrap(capture))
+	logger := slog.New(config.Wrap(capture))
 	router := newCorrelatedRouter(logger)
 
 	const hostile = "bad id\nX-Evil: 1"

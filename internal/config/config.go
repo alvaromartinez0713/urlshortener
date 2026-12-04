@@ -9,14 +9,28 @@ import (
 )
 
 // Config holds process-level settings. It is constructed only in the
-// composition root (via internal/app); nothing in the business core depends
-// on it.
+// composition root (cmd/api/main.go); nothing in the business core
+// depends on it.
 //
 // S14: this package is the SINGLE environment reader of the process. No
 // other package — the composition root included — may call os.Getenv or
 // re-implement env fallbacks; every deployment setting enters through
 // Config.Load and flows down as plain values.
+// Environment names a deployment target the process derives framework
+// knobs from (standard v11 S4): anything further declares its own env var
+// instead of branching on Env.
+type Environment string
+
+const (
+	EnvDev  Environment = "dev"
+	EnvProd Environment = "prod"
+)
+
 type Config struct {
+	// Env is the deployment target: APP_ENV, default dev, validated
+	// against the known set — garbage fails Load, never mid-request.
+	Env Environment
+
 	Port        string
 	DatabaseURL string
 	// BaseURL is the public origin of generated short URLs (e.g.
@@ -41,12 +55,18 @@ type Config struct {
 // malformed PORT — failing at Listen would detach the failure from its
 // cause).
 func Load() (Config, error) {
+	env := Environment(envOr("APP_ENV", string(EnvDev)))
+	if env != EnvDev && env != EnvProd {
+		return Config{}, fmt.Errorf("config: APP_ENV %q must be one of: dev, prod", env)
+	}
+
 	port := envOr("PORT", "8080")
 	if err := validatePort(port); err != nil {
 		return Config{}, err
 	}
 
 	cfg := Config{
+		Env:         env,
 		Port:        port,
 		DatabaseURL: os.Getenv("DATABASE_URL"),
 	}

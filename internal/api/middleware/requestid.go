@@ -3,7 +3,7 @@ package middleware
 import (
 	"github.com/gin-gonic/gin"
 
-	"urlshortener/internal/platform/requestid"
+	"urlshortener/internal/api/middleware/requestid"
 )
 
 // RequestID is the correlation middleware (S30/T33, refined S31/T35),

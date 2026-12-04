@@ -1,6 +1,6 @@
 package requestid_test
 
-// Unit tests for the request-id platform package (S30/T32): id generation
+// Unit tests for the request-id middleware subpackage (S30/T32): id generation
 // (shape + uniqueness), context roundtrip through an unexported key, and
 // sanitization of incoming X-Request-ID values — an attacker-controlled
 // header must never reach logs or response headers verbatim. Pure stdlib.
@@ -11,7 +11,7 @@ import (
 	"strings"
 	"testing"
 
-	"urlshortener/internal/platform/requestid"
+	"urlshortener/internal/api/middleware/requestid"
 )
 
 var idShape = regexp.MustCompile(`^[0-9a-f]{16}$`)

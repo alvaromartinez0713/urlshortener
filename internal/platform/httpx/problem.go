@@ -16,7 +16,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"urlshortener/internal/platform/requestid"
+	"urlshortener/internal/api/middleware/requestid"
 )
 
 // ProblemTypeBase is the documented base URI for every problem "type"
