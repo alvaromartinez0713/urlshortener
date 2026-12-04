@@ -37,47 +37,44 @@ Redis is a later iteration implementing the **same** `redirect.Cache` port.
 
 ## 3. Component architecture
 
-The core imports nothing external (no Gin, no pgx, no SQL, no system clock —
-absolute dependency rule, S5.1). Every external interaction crosses a
-core-owned port; adapters are dumb translators. Boundaries are business
-capabilities (slices), not technical layers.
+Vertical Slice Architecture with Clean layering INSIDE each slice; no
+hexagonal vocabulary. The dependency rule is compile-enforced: a slice
+root importing its own api/ or data/ (or another slice) does not build.
 
 ```
-cmd/api/               # minimal main: invokes app.Run
-internal/
-├── shorturl/            # DOMAIN (shared kernel)
-│   ├── shorturl.go      #   ShortURL entity: validate + code assignment in constructor;
-│   │                    #   trusted rehydration constructor (no revalidation)
-│   ├── base62.go        #   alphabet + IsPossibleCode shape predicate
-│   ├── codegenerator.go #   CodeGenerator port (sequence-driven)
-│   └── errors.go        #   domain errors as values
-├── shorten/             # SLICE: write path
-│   ├── usecase.go       #   Shorten(ctx, longURL) (shorturl.ShortURL, error)
-│   ├── ports.go         #   Repository (save), Sequences (next value)
-│   ├── handler.go       #   Gin adapter; composes short_url from BaseURL
-│   └── problems.go      #   slice error → RFC 9457 problem mapping
-├── redirect/            # SLICE: read path (cache-first)
-│   ├── usecase.go       #   Get→miss→Finder→Put orchestration; silent degrade
-│   ├── ports.go         #   Finder (returns ShortURL entity), Cache (Get/Put)
-│   ├── handler.go       #   Gin adapter (301 / 404)
-│   └── problems.go
-├── api/                 # HTTP delivery: router + middleware chain
-│   └── middleware/      #   requestid.go, request_logger.go, problem_renderer.go
-├── app/                 # Bootstrap: Run orchestrates specific setup functions
-└── platform/            # Adapters + infrastructure (importable by wiring only)
-    ├── config/          #   THE single env reader; fail-early validation
-    ├── postgres/        #   Connect (pooled, timeouts), goose migrations, repository adapter
-    ├── cache/memory.go  #   TTL map, max-entries cap, lazy expiry
-    ├── httpx/           #   RFC 9457 problem builder + ProblemError
-    ├── logx/            #   context-aware slog handler (request_id injection)
-    └── requestid/       #   id generation, sanitization, ctx key
-internal/testsupport/   # test-only: shared testcontainers Postgres
+cmd/api/main.go            # composition root: config → drivers → data
+├── internal/
+│   ├── config/            # deployment contract (single env reader) + logger factory
+│   ├── drivers/           # technology clients ONLY: postgres (pool+migrations), cache (memory)
+│   ├── errors/            # transport-neutral taxonomy by intention (KindOf)
+│   ├── api/               # HTTP presentation: router (ALL routes), middleware chain,
+│   │   └── presenter/     #   RFC 9457 problem builder + ProblemFor (single error→HTTP map)
+│   ├── shorten/           # SLICE create
+│   │   ├── shorturl.go    #   entity: composes VOs; NewShortURL validates→code
+│   │   ├── create_shorturl_uc.go  # orchestration + Repository/CodeGenerator interfaces
+│   │   ├── valueobjects/  #   longurl.go (URL rules), code.go (Base62 alphabet)
+│   │   ├── api/           #   handler.go (controller) + dto/
+│   │   └── data/          #   repository_postgres.go (implements the uc interfaces)
+│   ├── redirect/          # SLICE resolve
+│   │   ├── redirect.go    #   entity + NotFound sentinel
+│   │   ├── get_redirect_uc.go     # cache-first orchestration + Finder/Cache interfaces
+│   │   ├── valueobjects/code.go   # alphabet shape predicate
+│   │   ├── api/           #   handler.go (301 / 404)
+│   │   └── data/          #   repository_postgres.go
+│   └── tests/             # ALL tests by pillar: acceptance/ (fakes) + e2e/ (testcontainer)
+├── docker-compose.yml     # local Postgres (dev)
+├── Makefile               # build · test (pillars fast→slow) · run · compose
+└── env.example            # variable names only, never values
 ```
 
-Use cases are transport-agnostic (written as if serving a CLI or gRPC) and
-return the domain concept they produced — the `ShortURL` entity, never a
-presentation-shaped DTO. The core never logs: it speaks in outcomes;
-adapters own failure observability.
+Value objects own every attribute rule (validated by constructor;
+immutable); the entity only enforces composition invariants and obeys
+trusted rehydration from storage; the use case is pure orchestration and
+consumes interfaces declared beside it, implemented by data/ (which uses
+drivers/ clients). Cross-slice coupling is forbidden — redirect no longer
+imports shorten's model; the shared alphabet rule is pinned by an
+acceptance crosscheck test. The core never logs: it speaks in outcomes;
+technology adapters own failure observability.
 
 ## 4. Data model
 
@@ -106,8 +103,11 @@ urls(id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY, -- modern spelling of b
 
 All errors are RFC 9457 problem documents (`application/problem+json`) with
 `type` URIs, `title`, `status`, `detail`, `instance`, and extension support.
-The problem `instance` id is `<request path>#<request correlation id>`.
-
+The problem `instance` id is `<request path>#<request correlation id>`. The
+error→HTTP mapping is central (`internal/api/presenter`, ADR-004): errors
+are classified by transport-neutral intention (internal/errors) and mapped
+once — a CLI would map the same kinds differently, without touching the
+slices.
 ## 6. Key flows
 
 **Shorten (write):** handler validates shape → use case `Shorten` → domain
@@ -146,15 +146,16 @@ only degrades performance.
   at config time — garbage fails before Listen, never mid-request.
   `BASE_URL` is optional and defaults to `http://localhost:<PORT>`.
 
-## 8. Testing strategy (ADR-002)
+## 8. Testing strategy (ADR-002, ADR-004)
 
-Testing trophy applied to hexagonal: fast core tests (domain, use cases,
-httpx, api — milliseconds, no Docker) + a thin sociable e2e layer against
-real Postgres via testcontainers (one shared container per package, ~12s
-wall). Entry only through public behavior (handler HTTP in/out, use case
-calls); doubles are hand-written fakes implementing core-owned ports,
-modeled through inputs; behavior-only assertions — no interaction counting,
-no mock frameworks.
+All tests live in internal/tests, by PILLAR (not per file): acceptance/
+exercises public behavior over hand-written fakes in milliseconds (no
+Docker); e2e/ runs the real composition (real Postgres via one shared
+testcontainer) through full HTTP flows. Entry only through the public
+interface (HTTP in/out); no interaction-counting mocks and no mock
+frameworks — hand-written fakes, behavior-only assertions. Input-shape
+validation (is it JSON? is it a string?) is covered by the endpoint's
+acceptance flows, never as separate unit suites.
 
 ## 9. Deployment and scaling
 
@@ -182,3 +183,5 @@ the ports make the swaps surgical.
   behavior-only assertions, fast feedback.
 - **ADR-003** — centralized error handling (ProblemRenderer) + two-audience
   contract + slog JSON logging.
+- **ADR-004** — repository layout standard v11: slices own entities/VOs/
+  use cases/api/data; drivers & config; pillar tests in internal/tests.
