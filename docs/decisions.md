@@ -235,3 +235,59 @@ pre-S32 split; record S32) is the single place
   pre-S32 single `middleware.go` was split into `doc.go`, `requestid.go`,
   `request_logger.go`, `problem_renderer.go`),
   `internal/platform/httpx/problemerror.go` (the two-audiences wrapper)
+
+## ADR-004: Repository layout standard v11 (Clean + Vertical Slice)
+
+Status: Accepted — 2026-12-03
+
+### Context
+
+The pre-v11 tree mixed vocabulary (hexagonal "ports"/"adapters" next to
+Clean talk), hosted business rules across shared packages
+(internal/shorturl), scattered per-slice problem mappings, and kept the
+composition root in a one-file internal/app. The layout made it possible
+for the compiler to approve core→transport imports without anyone noticing.
+
+### Decision
+
+Standard v11, applied to the whole repo and reusable as the template for
+the next projects on the ladder:
+
+- The composition root lives in cmd/<bin>/main.go (internal/app returns
+  only when a second binary exists).
+- Each vertical slice owns its world: valueobjects/ (attribute rules),
+  the slice root hosts the entity + <action>_<entity>_uc.go use case with
+  the interfaces it consumes, api/ (handler + dto/) as the HTTP
+  presentation, data/ (repositories only) over drivers/ clients.
+- The dependency rule is compile-enforced: valueobjects imports nobody;
+  the slice root imports valueobjects + stdlib; api/ and data/ import the
+  root (an inverted import is an import cycle: it does not build).
+- Entity vs value object: VOs carry attribute rules validated by
+  constructor; entities compose VOs and enforce only composition
+  invariants; use cases orchestrate and decide nothing about rules.
+- Errors are transport-neutral: internal/errors classifies by intention
+  (KindOf); the RFC 9457 HTTP presentation is api/presenter's concern
+  (ProblemFor is the single error→HTTP mapping). Slice-local problem
+  mappings and httpx are gone.
+- drivers/ = technology clients only (postgres pool, cache engines);
+  config/ = the deployment contract (APP_ENV, env vars, logger factory).
+- All tests live in internal/tests by pillar: acceptance (public
+  behavior over fakes, fast) and e2e (real composition over a shared
+  testcontainer).
+
+### Consequences and trade-offs
+
+- Cross-slice coupling is forbidden by construction: redirect no longer
+  imports shorten's model (each slice owns the minimal model it uses);
+  the shared alphabet predicate is pinned by the acceptance crosscheck.
+- Co-located unit tests are replaced by pillar tests in internal/tests/
+  (deliberate, black-box): refactoring no longer keeps tests on the
+  same screen; the suite's speed pyramid and single entry (make test)
+  compensate.
+- Migration cut: malformed JSON answered 400/malformed-json before; it
+  now arrives as Validation kindness → 422/invalid-input (coherent
+  input-validation contract, pinned by TestCreateMalformedJSON).
+
+### References
+
+- odd/tasks/folder-structure-standard.md (specs S1–S16, Log)

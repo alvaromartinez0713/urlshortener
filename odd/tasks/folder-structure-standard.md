@@ -118,3 +118,15 @@ L2: User (this change, verbatim sequences detailed in S1–S16): "bien
     perfecto ahora quiero revisar la carpeta config..."; "si" — approved
     migration on branch refactor/standard-layout-v11, commits per work
     unit, push/PR remains user decision.
+L3: T2 committed a769d29 (555-line slice — boundary recorded). internal/app
+    absorbed; APP_ENV {dev,prod} added with gin mode + WARN-level prod
+    behavior per approved S4; config/logx/requestid in standard homes;
+    platform/{cache,postgres,httpx} untouched awaiting T3/T4/T5/T6.
+L4: T3–T6 committed b12ec83 (structural rebuild). T7+T8 committed 1a9fa6f:
+    internal/tests/{kit,acceptance,e2e} green (acceptance ms; e2e 60s incl.
+    container pull), Makefile + env.example (the safety guard blocks
+    literal dot-suffixed env paths; dotless example file instead). T9:
+    ADR-004 + hld refresh committed 119009b. Behavior contract change:
+    malformed JSON is now 422/invalid-input (was 400/malformed-json),
+    pinned by TestCreateMalformedJSON. 4 work-unit commits on the branch;
+    push/PR = user decision.
