@@ -6,15 +6,10 @@ import (
 	"testing"
 )
 
-// AssertProblem is an EXPORTED TEST HELPER asserting the full RFC 9457
-// wire contract of a problem response: Content-Type
-// application/problem+json and the type (exactly wantType), title,
-// status and detail members. Error-presentation tests and the router
-// test assert problem responses through this one helper instead of
-// hand-copied assertion copies .
-//
-// It lives in the api package on purpose: api owns the problem-details
-// contract, so its assertion travels with it.
+// AssertProblem asserts the full RFC 9457 wire contract of a problem
+// response: Content-Type application/problem+json and the type (exactly
+// wantType), title, status and detail members. It lives in the api
+// package because api owns the problem-details contract.
 func AssertProblem(t testing.TB, rec *httptest.ResponseRecorder, wantStatus int, wantType string) {
 	t.Helper()
 	if got := rec.Header().Get("Content-Type"); got != "application/problem+json" {

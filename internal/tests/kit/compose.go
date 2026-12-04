@@ -17,10 +17,8 @@ import (
 	shortendata "urlshortener/internal/shorten/data"
 )
 
-// ComposeReal builds the entire production stack over the shared
-// testcontainer Postgres: the composition root's exact wiring, for e2e
-// pillar tests. It runs the driver's embedded migrations and closes the
-// pool at test end.
+// ComposeReal wires the production stack over the shared testcontainer
+// Postgres with the composition root's own constructors, and closes the pool at test end.
 func ComposeReal(t *testing.T, databaseURL, baseURL string) *gin.Engine {
 	t.Helper()
 

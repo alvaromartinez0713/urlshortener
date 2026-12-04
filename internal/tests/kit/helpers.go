@@ -1,8 +1,7 @@
-// Package tests holds the shared test infrastructure of the pillar-based
-// suite : composing the whole application through the
-// same constructors the composition root uses, backed either by fakes
-// (acceptance) or real clients (e2e). Test-only: no production package
-// imports this directory.
+// Package tests holds the shared test infrastructure of the pillar-based suite:
+// composing the whole application through the same constructors the composition
+// root uses, backed either by fakes (acceptance) or real clients (e2e).
+// Test-only: no production package imports this directory.
 package kit
 
 import (
@@ -20,9 +19,8 @@ import (
 	shortenapi "urlshortener/internal/shorten/api"
 )
 
-// Compose builds the full HTTP stack of the process over arbitrary
-// persistence implementations: the same wiring the composition root runs.
-// It returns the mounted engine ready for httptest.
+// Compose wires the full HTTP stack of the process over arbitrary persistence
+// implementations with the composition root's own wiring; the returned engine is ready for httptest.
 func Compose(t *testing.T, repo shorten.Repository, gen shorten.CodeGenerator, finder redirect.Finder, cache redirect.Cache, baseURL string) *gin.Engine {
 	t.Helper()
 
@@ -42,8 +40,7 @@ func NewServer(t *testing.T, router *gin.Engine) *httptest.Server {
 	return srv
 }
 
-// FakeRepository is a hand-written in-memory shorten.Repository: records
-// saves and can inject failures.
+// FakeRepository is a hand-written in-memory shorten.Repository: it records saves and can inject failures.
 type FakeRepository struct {
 	Saved    []shorten.ShortURL
 	SaveErrs []error // optional canned errors, consumed in Save order (nil = success)
@@ -61,8 +58,7 @@ func (f *FakeRepository) Save(_ context.Context, su shorten.ShortURL) error {
 	return nil
 }
 
-// FakeCodeGenerator hands out canned sequence values: recording and
-// deterministic, for retry assertions.
+// FakeCodeGenerator hands out canned sequence values, deterministic, for retry assertions.
 type FakeCodeGenerator struct {
 	Seqs  []uint64
 	calls int

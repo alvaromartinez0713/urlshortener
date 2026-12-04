@@ -1,6 +1,5 @@
 // Package data holds the repository of the redirect slice: the concrete
-// Finder over its technology. It stores nothing and decides nothing —
-// it runs the lookup and maps storage outcomes onto the slice's errors.
+// Finder over its technology, mapping storage outcomes to slice errors.
 package data
 
 import (
@@ -24,11 +23,9 @@ func NewPostgresFinder(pool *pgxpool.Pool) *PostgresFinder {
 	return &PostgresFinder{pool: pool}
 }
 
-// Resolve implements redirect.Finder: one SELECT, nothing else. No code
-// validation, no charset check, no business decision — the use case owns
-// those. Its mappings are exactly two: storage outcome to slice error
-// (pgx.ErrNoRows maps to redirect.NotFound), and row to target. Any
-// other failure is returned wrapped with context, uninterpreted.
+// Resolve implements redirect.Finder: one SELECT, no business decision —
+// pgx.ErrNoRows maps to redirect.NotFound; other failures are returned
+// wrapped with context, uninterpreted.
 func (f *PostgresFinder) Resolve(ctx context.Context, code string) (string, error) {
 	var target string
 	err := f.pool.QueryRow(ctx,

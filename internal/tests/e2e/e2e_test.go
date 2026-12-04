@@ -42,8 +42,6 @@ func noRedirectClient() *http.Client {
 	return &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 }
 
-// TestFullShortenRedirectRoundTrip: create then resolve through the real
-// stack, Location is the stored target exactly.
 func TestFullShortenRedirectRoundTrip(t *testing.T) {
 	srv, post := anchor(t, "https://e2e.test")
 
@@ -90,8 +88,6 @@ func TestE2EUnknownCodeProblem(t *testing.T) {
 	}
 }
 
-// TestE2EInvalidURLInput: validation pillar end-to-end through the real
-// stack; rejected input persists nothing.
 func TestE2EInvalidURLInput(t *testing.T) {
 	_, post := anchor(t, "https://e2e.test")
 	resp, m := post(t, "/shorten", `{"url":"javascript:"}`)
@@ -100,8 +96,6 @@ func TestE2EInvalidURLInput(t *testing.T) {
 	}
 }
 
-// TestE2ECodesUniqueUnderConcurrency: concurrent creates generate unique
-// codes and the sequence story holds through the real adapter.
 func TestE2ECodesUniqueUnderConcurrency(t *testing.T) {
 	_, post := anchor(t, "https://e2e.test")
 

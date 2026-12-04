@@ -7,8 +7,10 @@ routine choices stay in code comments and PR descriptions.
 | ADR     | Title                                          | Status   | Date       |
 | ------- | ---------------------------------------------- | -------- | ---------- |
 | ADR-001 | Stack and architecture of the URL shortener v1 | Accepted | 2026-11-03 |
-| ADR-002 | Testing pillars and conventions                | Accepted | 2026-11-03 |
+| ADR-002 | Testing pillars and conventions | Accepted | 2026-11-03 |
 | ADR-003 | Centralized error handling and structured logging | Accepted | 2026-11-04 |
+| ADR-004 | Repository layout standard v11 (Clean + Vertical Slice) | Accepted | 2026-12-03 |
+| ADR-005 | Runtime and technical design decisions | Accepted | 2026-12-04 |
 
 ## ADR-001: Stack and architecture of the URL shortener v1
 
@@ -291,3 +293,53 @@ the next projects on the ladder:
 ### References
 
 - odd/tasks/folder-structure-standard.md (specs S1–S16, Log)
+
+## ADR-005: Runtime and technical design decisions
+
+Status: Accepted — 2026-12-04
+
+### Context
+
+Several load-bearing "why" notes lived only as comments next to the code they
+explained: the error taxonomy split, the config fail-fast contract, the
+read-cache engine policy, the Postgres runtime posture, and the URL attribute
+rules. Recorded here so the rationale survives the comment sweep and future
+refactors; none of these change the stack or the architecture of ADR-001 and
+ADR-004.
+
+### Decisions
+
+- **The error taxonomy is transport-neutral.** An intent (`Validation`,
+  `NotFound`, `Internal`, …) maps to an HTTP status, a CLI exit code, or a
+  gRPC code. That is why classification lives alone in `internal/errors`,
+  apart from the RFC 9457 presentation the api layer owns.
+- **Configuration fails early.** A malformed value fails at `config.Load`,
+  never at `Listen`, so the failure stays attached to its cause. Internal
+  constants stay next to their owner; a value is promoted to an env var only
+  when a deployment actually needs to vary it.
+- **The read cache is a plain map + Mutex, never `sync.Map`.** The
+  whole-cap eviction sweep needs whole-map exclusion, which `sync.Map` has
+  no primitive for. Sizes clamp instead of erroring at construction: the env
+  reader already rejects bad knobs, and a best-effort accelerator must never
+  be able to break redirect construction. Expiry is lazy — no background
+  sweeper. Eviction under the cap is random: O(1) with no per-entry
+  metadata, and a hot eviction costs one extra Finder hit. Only positive
+  results are cached; negative caching stays out of scope.
+- **Postgres runtime posture.** `statement_timeout` is set as a server-side
+  runtime parameter on every connection (10s, far above any legitimate
+  single-row query). Startup phases get separate budgets — connect and
+  migrations each have their own deadline, so a slow connect must not
+  starve migrations. Migrations are fresh-database semantics only: no
+  compatibility path exists for the older hand-rolled schema table.
+- **URL attribute rules carry security rationale.** Userinfo is rejected
+  because it deceives the viewer about the real destination; the scheme
+  allow-list blocks `javascript:`/`data:`, the classic phishing vector for a
+  redirector; whitespace trimming is input hygiene, not URL semantics.
+
+### Consequences
+
+- The cache is best-effort by construction: its engine cannot fail wiring,
+  and a degraded cache degrades performance only.
+- A pre-goose database must be rebuilt, not patched in place.
+- Promoting a constant to an env var is a config-contract change and is
+  reviewed as one.

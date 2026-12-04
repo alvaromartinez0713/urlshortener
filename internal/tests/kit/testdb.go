@@ -14,18 +14,15 @@ import (
 // migrateBudget mirrors the composition root's migration deadline.
 const migrateBudget = 30 * time.Second
 
-// containerOnce + sharedURL lazily start ONE Postgres testcontainer per
-// process: suite-wide shared container (same economics the old
-// testsupport provided), skipped cleanly without Docker.
+// containerOnce + sharedURL lazily start ONE Postgres testcontainer shared suite-wide per process.
 var (
 	containerOnce sync.Once
 	sharedURL     string
 	sharedErr     error
 )
 
-// SharedDatabaseURL returns the connection string of the shared
-// testcontainer Postgres, starting it on first use. Tests skip when
-// Docker is unavailable (TEST_NO_DOCKER or no docker daemon reachable).
+// SharedDatabaseURL returns the shared testcontainer's connection string, starting it on first use.
+// Tests skip when Docker is unavailable (TEST_NO_DOCKER or no docker daemon reachable).
 func SharedDatabaseURL(t *testing.T) string {
 	t.Helper()
 	if os.Getenv("TEST_NO_DOCKER") != "" {

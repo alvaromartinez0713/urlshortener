@@ -6,18 +6,14 @@ import (
 	"urlshortener/internal/api/middleware/requestid"
 )
 
-// RequestID is the correlation middleware,
-// registered FIRST (right after gin.Recovery): every later middleware,
-// handler and logger runs inside a request context that carries the id.
+// RequestID is the correlation middleware, registered right after
+// gin.Recovery so every later middleware, handler and logger sees a
+// request context carrying the id.
 //
-// Trust boundary: the client NEVER chooses the request id. The
-// internal id is ALWAYS server-generated (requestid.NewID) — it is the
-// response X-Request-ID header and the id every log record and problem
-// instance carries. A sanitized incoming X-Request-ID is preserved
-// SEPARATELY as client_request_id (own context key, own log attribute)
-// purely for the client's cross-system correlation; an invalid or absent
-// one is simply absent. Arbitrary attacker bytes are never echoed
-// anywhere (requestid.Sanitize).
+// Trust boundary: the client never chooses the id (always server-
+// generated); a sanitized incoming X-Request-ID is kept separately as
+// client_request_id for cross-system correlation, and an invalid or
+// absent one is simply absent — attacker bytes are never echoed.
 func RequestID() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		id := requestid.NewID()

@@ -7,90 +7,61 @@ import (
 	kinds "urlshortener/internal/errors"
 )
 
-// Repository is the persistence interface the use case consumes: owned by
-// its consumer (the interface lives next to the use case), implemented by
-// technologies (the slice's data package today).
-//
-// Save persists the ShortURL aggregate. It returns ErrCodeCollision when
-// the code's unique index rejects the insert; any other infrastructure
-// error as produced by its technology.
-//
-// The write intentionally returns no record: the use case already holds
-// the entity it built. Read access belongs to the redirect slice,
-// which owns its own read interface ("Finder").
+// Repository is the persistence interface the use case consumes,
+// implemented by a technology (the slice's data package). Save persists
+// the ShortURL aggregate, returning ErrCodeCollision when the code's
+// unique index rejects the insert.
 type Repository interface {
 	Save(ctx context.Context, su ShortURL) error
 }
 
-// CodeGenerator is the code source the use case consumes. The slice
-// decides WHAT a code is (Base62 of a sequence value, see valueobjects);
-// the technology decides WHERE the sequence comes from (a Postgres
-// bigserial today).
-//
-// Collision retry is deliberately NOT here: detecting a collision
-// requires the repository, so the retry loop is THIS use case's job.
+// CodeGenerator is the code source the use case consumes: the slice
+// decides WHAT a code is, the technology decides WHERE the sequence
+// comes from. Collision retry is not here — the use case sees the
+// repository, so the loop is its job.
 type CodeGenerator interface {
 	NextSequence() (uint64, error)
 }
 
-// Orchestration errors of this use case. The collision sentinel is
-// matched by data (errors.Is) when the unique index rejects; exhausted
-// declares its Kind (Internal: saturated infrastructure, not a bad
-// request).
+// ErrCodeCollision is matched via errors.Is when the unique index
+// rejects a save.
 var ErrCodeCollision = errors.New("shorten: code collision")
 
-// ErrCodeGenerationExhausted is returned when every bounded retry attempt
-// collided. Reaching it means the keyspace is pathologically saturated;
-// it declares the Internal kind (it maps to 5xx in HTTP, and its text is
-// user-safe).
+// ErrCodeGenerationExhausted is returned when every bounded retry
+// collided: saturated infrastructure, Internal kind (5xx in HTTP).
 var ErrCodeGenerationExhausted = kinds.Declare(kinds.Internal, "could not generate a unique short code after the allowed attempts")
 
-// maxCodeAttempts bounds the collision retry loop: on a unique-index
-// collision the use case consumes a fresh sequence and saves again. Three
-// attempts is already astronomically generous for a 62^n keyspace fed by
-// a monotonic sequence; a bound keeps the loop provably terminating
-// (internal orchestration constant, not an env knob).
+// maxCodeAttempts bounds the collision retry loop (each collision
+// consumes a fresh sequence); internal constant, not an env knob.
 const maxCodeAttempts = 3
 
-// UseCase creates short URLs. Pure orchestration: it coordinates the
-// entity construction (validate + code assignment) with persistence and
-// code generation — it holds no business rule (those live in the entity
-// and its value objects) and makes no transport decision.
+// UseCase creates short URLs: pure orchestration coordinating entity
+// construction with persistence and code generation.
 type UseCase struct {
 	repo Repository
 	gen  CodeGenerator
 }
 
-// NewUseCase constructs the use case. repo and gen are commonly the same
-// technology (the postgres repository also implements CodeGenerator via
-// the urls_id sequence), but they are separate interfaces on purpose:
-// code generation and persistence fail and scale independently.
+// NewUseCase constructs the use case. repo and gen are commonly the
+// same technology but separate interfaces: they fail and scale
+// independently.
 func NewUseCase(repo Repository, gen CodeGenerator) *UseCase {
 	return &UseCase{repo: repo, gen: gen}
 }
 
 // Create validates and persists a new short URL and returns the built
-// ShortURL ENTITY: the use case speaks in domain terms only — it renders
-// no presentation. Composing the public "short_url" is the API
-// presentation's job.
-//
-// Flow: the entity builds itself (validation + code assignment) and only
-// then is it persisted. Because NewShortURL validates before consuming a
-// sequence, rejected input persists nothing and burns no sequence. A
-// uniqueness collision on save retries with a fresh sequence, bounded by
+// ShortURL entity; composing the public "short_url" is the
+// presentation's job. Validation happens before the sequence is
+// consumed, so rejected input persists nothing and burns no sequence; a
+// uniqueness collision retries with a fresh sequence up to
 // maxCodeAttempts.
 //
-// Returned errors, matched via errors.Is:
-//
-//   - valueobjects validation sentinels (or their wrapped chains) —
-//     client-supplied invalid input (Validation kind, 422 in HTTP);
-//   - ErrCodeGenerationExhausted after all retries (Internal, 500);
-//   - anything else — technology failure from the interfaces,
-//     propagated as-is (Internal).
+// Returned errors, matched via errors.Is: validation sentinels (422);
+// ErrCodeGenerationExhausted after all retries (500); anything else is
+// a technology failure propagated as-is (Internal).
 func (uc *UseCase) Create(ctx context.Context, longURL string) (ShortURL, error) {
 	for attempt := 0; attempt < maxCodeAttempts; attempt++ {
-		// Entity construction re-validates each attempt, which is free
-		// and keeps the invariant: a ShortURL is never invalid.
+		// Re-validating each attempt keeps a ShortURL never invalid.
 		su, err := NewShortURL(longURL, uc.gen)
 		if err != nil {
 			return ShortURL{}, err

@@ -1,11 +1,6 @@
-// Package middleware holds the api layer's cross-cutting HTTP middleware
-// : the error handler — the SINGLE place that renders error responses
-// and logs them — and the slog request logger that replaced gin.Logger.
-//
-// It lives in its own subpackage of internal/api, not in the api package
-// itself, so slice-internal tests (package shorten / package redirect)
-// can wire the REAL middleware into their handler-test routers without an
-// import cycle (api imports the slices; the slices' tests import this
-// package, which imports nothing slice-owned).
+// Package middleware holds the api layer's cross-cutting HTTP middleware:
+// the centralized error handler and the slog request logger. It is its own
+// subpackage of internal/api so slice-internal tests can wire the real
+// middleware into their handler-test routers without an import cycle.
 
 package middleware

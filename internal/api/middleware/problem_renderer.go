@@ -12,20 +12,13 @@ import (
 	kinds "urlshortener/internal/errors"
 )
 
-// ProblemRenderer is the centralized error middleware, the single
-// render-and-log point. After
-// the handler chain returns it inspects gin's attached errors (c.Error):
-//
-// - any attached error: classified by the transport-Neutral taxonomy
-// (kinds.KindOf); the central mapper ProblemFor builds the document:
-// the classified sentinel's user-safe text for client kinds, the
-// canonical generic 500 for Internal and unknown provenance.
-// - EVERY attached error is logged : a request with multiple
-// c.Error attachments produces one failure record each, in
-// attachment order; the rendered response is the LAST attached
-// error's (last-wins, matching gin's c.Errors.Last).
-// - no error attached: do nothing (the request logger owns access logs).
-//
+// ProblemRenderer is the centralized error middleware: after the handler
+// chain returns, each error attached via c.Error is classified by the
+// transport-neutral taxonomy (kinds.KindOf) and rendered by
+// presenter.ProblemFor — user-safe text for client kinds, the canonical
+// generic 500 for Internal and unknown provenance. Every attached error
+// is logged in attachment order; the rendered response is the last one
+// (last-wins, c.Errors.Last). With no error attached it does nothing.
 // A nil logger falls back to slog.Default.
 func ProblemRenderer(logger *slog.Logger) gin.HandlerFunc {
 	if logger == nil {
@@ -37,12 +30,10 @@ func ProblemRenderer(logger *slog.Logger) gin.HandlerFunc {
 		if len(c.Errors) == 0 {
 			return
 		}
-		//: every attached error is logged, in attachment order.
 		for _, attached := range c.Errors {
 			logFailure(c, logger, attached.Err)
 		}
 
-		// Render the LAST attached error (last-wins).
 		err := c.Errors.Last().Err
 		kind, classified := kinds.KindOf(err)
 		if !c.Writer.Written() {
@@ -51,11 +42,9 @@ func ProblemRenderer(logger *slog.Logger) gin.HandlerFunc {
 	}
 }
 
-// logFailure emits one structured record for a failed request. The level
-// level encodes the taxonomy: WARN for client-class (4xx) failures, ERROR
-// for infrastructure (5xx) ones and for errors of unknown provenance.
-// Attrs: method, path, status, the mapped (user-safe) detail and the full
-// cause chain — everything the team needs, nothing the user gets.
+// logFailure emits one structured record for a failed request: WARN for
+// client-class (4xx) failures, ERROR for 5xx and unknown-provenance
+// errors.
 func logFailure(c *gin.Context, logger *slog.Logger, err error) {
 	kind, classified := kinds.KindOf(err)
 	status := http.StatusInternalServerError
@@ -75,11 +64,10 @@ func logFailure(c *gin.Context, logger *slog.Logger, err error) {
 	)
 }
 
-// causeChain flattens err's full cause tree into one string :
-// single-unwrap chains layer by layer, AND errors.Join trees — any error
-// implementing Unwrap []error has every branch walked (depth-first), so
-// a joined cause is never truncated. fmt's %v would print only the
-// outermost message, losing the rest.
+// causeChain flattens err's full cause tree into one string:
+// errors.Join branches (Unwrap() []error) are walked depth-first, so a
+// joined cause is never truncated — fmt's %v prints only the outermost
+// message.
 func causeChain(err error) string {
 	var msgs []string
 	var walk func(error)

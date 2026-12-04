@@ -9,7 +9,7 @@ diagrams below.
 | View | Artifact |
 | --- | --- |
 | Architecture diagram | `docs/architecture.excalidraw` (+ `architecture-preview.png`) |
-| Decision records | `docs/decisions.md` (ADR-001..003) |
+| Decision records | `docs/decisions.md` (ADR-001..005) |
 
 ## 1. Purpose and scope
 
@@ -90,7 +90,10 @@ urls(id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY, -- modern spelling of b
   index is the collision arbiter, with bounded retry (3 attempts → 500).
 - Codes are **immutable in v1**: the cache TTL bounds memory, not
   consistency — no invalidation exists or is needed.
-- Migrations: goose over embedded SQL (`Up`/`Down`), fresh-DB semantics.
+- Migrations: goose over embedded SQL (`Up`/`Down`), fresh-DB semantics. Every
+  connection carries a server-side `statement_timeout` of 10s — far above any
+  legitimate single-row query — and migrations own no compatibility path for
+  the older hand-rolled schema table: fresh database only.
 
 ## 5. API surface
 
@@ -119,7 +122,10 @@ from `BaseURL`.
 `Finder` (repository) → `Put` result back. **Resilience rule:** a cache
 failure is never a request failure — Get error degrades to the DB, Put error
 is ignored; the database remains the source of truth and a degraded cache
-only degrades performance.
+only degrades performance. The engine itself stays deliberately modest — a
+plain map + Mutex (lazy expiry, O(1) random eviction under the cap, sizes
+clamped at construction, positive results only) — because a best-effort
+accelerator must never break redirect construction.
 
 ## 7. Cross-cutting design
 
@@ -144,7 +150,10 @@ only degrades performance.
 - **Configuration (S14/S23):** one `Config` struct, one env reader;
   `DATABASE_URL` required, `PORT`/`CACHE_TTL`/`CACHE_MAX_ENTRIES` validated
   at config time — garbage fails before Listen, never mid-request.
-  `BASE_URL` is optional and defaults to `http://localhost:<PORT>`.
+  `BASE_URL` is optional and defaults to `http://localhost:<PORT>`. A malformed
+value fails at `config.Load` — never at `Listen` — so the error stays attached
+to its cause, and internal constants stay next to their owner until a real
+deployment need promotes them to env vars.
 
 ## 8. Testing strategy (ADR-002, ADR-004)
 
@@ -185,3 +194,6 @@ the ports make the swaps surgical.
   contract + slog JSON logging.
 - **ADR-004** — repository layout standard v11: slices own entities/VOs/
   use cases/api/data; drivers & config; pillar tests in internal/tests.
+- **ADR-005** — runtime and technical decisions: transport-neutral error
+  taxonomy, fail-fast config, cache engine policy, Postgres runtime posture,
+  URL-rule rationale.
