@@ -12,12 +12,12 @@ import (
 // composition root (cmd/api/main.go); nothing in the business core
 // depends on it.
 //
-// S14: this package is the SINGLE environment reader of the process. No
+// : this package is the SINGLE environment reader of the process. No
 // other package — the composition root included — may call os.Getenv or
 // re-implement env fallbacks; every deployment setting enters through
 // Config.Load and flows down as plain values.
 // Environment names a deployment target the process derives framework
-// knobs from (standard v11 S4): anything further declares its own env var
+// knobs from : anything further declares its own env var
 // instead of branching on Env.
 type Environment string
 
@@ -38,20 +38,20 @@ type Config struct {
 	// It defaults to "http://localhost:"+Port; the default depends on
 	// Port, so it is built here in Load, the one place that sees both.
 	BaseURL string
-	// CacheTTL is the expiry of in-memory redirect-cache entries (S28):
-	// CACHE_TTL, a Go duration string ("5m", "90s", ...), default 5m.
-	// Codes are immutable in v1 (S2), so the TTL bounds MEMORY, not
+	// CacheTTL is the expiry of in-memory redirect-cache entries :
+	// CACHE_TTL, a Go duration string ("5m", "90s", ..), default 5m.
+	// Codes are immutable in v1 , so the TTL bounds MEMORY, not
 	// consistency — no invalidation exists or is needed.
 	CacheTTL time.Duration
-	// CacheMaxEntries is the hard cap on cached codes (S28):
+	// CacheMaxEntries is the hard cap on cached codes :
 	// CACHE_MAX_ENTRIES, a positive integer, default 10000. Zero and
 	// negative caps are garbage (the cache could hold nothing) and fail
-	// Load — the same fail-early rule as PORT (S23).
+	// Load — the same fail-early rule as PORT .
 	CacheMaxEntries int
 }
 
 // Load reads configuration from the environment. Missing required values are
-// an error: the process refuses to start half-configured (S23: also a
+// an error: the process refuses to start half-configured (: also a
 // malformed PORT — failing at Listen would detach the failure from its
 // cause).
 func Load() (Config, error) {
@@ -75,9 +75,9 @@ func Load() (Config, error) {
 		return Config{}, errors.New("config: DATABASE_URL is required")
 	}
 
-	// Cache knobs (S28) come from the same single env reader (S14).
-	// S29: a non-positive TTL is a config error, not a silently clamped
-	// value — the same fail-at-config-time rule as PORT (S23).
+	// Cache knobs  come from the same single env reader .
+	//: a non-positive TTL is a config error, not a silently clamped
+	// value — the same fail-at-config-time rule as PORT .
 	ttl, err := time.ParseDuration(envOr("CACHE_TTL", "5m"))
 	if err != nil {
 		return Config{}, fmt.Errorf("config: CACHE_TTL is not a valid duration: %w", err)

@@ -1,5 +1,5 @@
 // This file is the HTTP PRESENTATION of application errors (RFC 9457;
-// standard v11 S9): exactly one problem-details builder for the whole
+// ): exactly one problem-details builder for the whole
 // API, consumed by the error middleware and the NoRoute fallback, so no
 // slice hand-copies a JSON error shape.
 //
@@ -85,7 +85,7 @@ func instanceID() string {
 	return hex.EncodeToString(b[:])
 }
 
-// GenericInternalProblem returns THE canonical generic 500 problem (S17):
+// GenericInternalProblem returns THE canonical generic 500 problem :
 // the one shape used for every failure of unknown provenance — plain
 // errors reaching the renderer, and each slice's unclassified default —
 // so the generic internal-error document exists exactly once in the
@@ -99,7 +99,7 @@ func GenericInternalProblem() Problem {
 }
 
 // WriteProblem renders p as a COMPLETE RFC 9457 problem details response
-// (S9, S21): Content-Type application/problem+json, the type, title,
+// Content-Type application/problem+json, the type, title,
 // status, detail and instance members, plus every extension member at
 // the top level. It aborts the handler chain, so a problem answer is
 // always terminal. An empty Instance is filled per request (see
@@ -107,7 +107,7 @@ func GenericInternalProblem() Problem {
 func WriteProblem(c *gin.Context, p Problem) {
 	instance := p.Instance
 	if instance == "" && c.Request != nil {
-		// S30: reuse the request id the RequestID middleware put in the
+		//: reuse the request id the RequestID middleware put in the
 		// context, so the document's instance and the log lines of this
 		// request correlate on the SAME id. Without one (direct use, no
 		// middleware) fall back to a random occurrence id.
@@ -135,16 +135,16 @@ func WriteProblem(c *gin.Context, p Problem) {
 }
 
 // ProblemFor builds the canonical RFC 9457 document for an application
-// error from its transport-neutral Kind (standard v11 S9): THE single
+// error from its transport-neutral Kind : THE single
 // error→HTTP mapping of the API — the entry the OCP rule lives by
 // (adding a Kind adds one case here; no slice or middleware changes).
 //
 // Detail source by kind:
-//   - Validation / NotFound / Conflict: the classified sentinel's text
-//     (user-safe by review: fixed at the declaring site, raw input never
-//     embedded) — the exact message a CLI transport would print too.
-//   - Internal and unknown provenance: the canonical generic problem;
-//     nothing internal leaks to any audience.
+// - Validation / NotFound / Conflict: the classified sentinel's text
+// (user-safe by review: fixed at the declaring site, raw input never
+// embedded) — the exact message a CLI transport would print too.
+// - Internal and unknown provenance: the canonical generic problem;
+// nothing internal leaks to any audience.
 func ProblemFor(kind kinds.Kind, classified error) Problem {
 	if kind == kinds.Internal || classified == nil {
 		return GenericInternalProblem()

@@ -1,5 +1,5 @@
 // Package tests holds the shared test infrastructure of the pillar-based
-// suite (standard v11 S12): composing the whole application through the
+// suite : composing the whole application through the
 // same constructors the composition root uses, backed either by fakes
 // (acceptance) or real clients (e2e). Test-only: no production package
 // imports this directory.

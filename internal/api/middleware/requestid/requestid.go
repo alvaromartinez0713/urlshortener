@@ -1,4 +1,4 @@
-// Package requestid owns the request-correlation identity (S30/T32): a
+// Package requestid owns the request-correlation identity : a
 // short random id per request, optionally honored from an incoming
 // X-Request-ID header, carried in the request context and injected into
 // every slog record by logx.Wrap.
@@ -21,7 +21,7 @@ const maxIncomingLength = 64
 
 // ctxKey is unexported so only this package can store or read the id —
 // other packages cannot collide with (or forge) the context key. The
-// client key (S31) is a distinct type for the same reason: the two
+// client key  is a distinct type for the same reason: the two
 // identities must never be mistakable for each other.
 type ctxKey struct{}
 
@@ -40,7 +40,7 @@ func FromContext(ctx context.Context) (string, bool) {
 }
 
 // PutClient returns a copy of ctx carrying the CLIENT-supplied correlation
-// id (S31): a sanitized incoming X-Request-ID, kept under its own key so
+// id : a sanitized incoming X-Request-ID, kept under its own key so
 // it can never be mistaken for — or collide with — the server-generated
 // internal id. Purely informational: for the client's cross-system
 // correlation.

@@ -1,5 +1,5 @@
 // Package errors owns the TRANSPORT-NEUTRAL error taxonomy of the whole
-// application (standard v11 S9): classification by INTENTION, never by
+// application : classification by INTENTION, never by
 // transport or technology. Domain and use cases create plain sentinel
 // errors (each slice owns its values); any error may carry its intention
 // by implementing the tiny Kinded interface. Presentation layers — HTTP

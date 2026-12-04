@@ -22,7 +22,7 @@ var migrationsFS embed.FS
 // the composition root at startup (T4 wiring) before the server accepts
 // traffic, and by the sociable tests before exercising the adapter.
 //
-// Design (S10): ordering, tracking and concurrent-start safety are owned
+// Design : ordering, tracking and concurrent-start safety are owned
 // by goose, not custom code. The provider runs against a database/sql
 // view of the existing *pgxpool.Pool (stdlib.OpenDBFromPool); closing
 // that view does not close the caller-owned pool. Provider defaults are

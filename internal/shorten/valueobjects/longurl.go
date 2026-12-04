@@ -13,8 +13,8 @@ import (
 )
 
 // Validation errors of the attribute rules. User-safe by review: fixed
-// text, raw input never embedded (S25). They declare their
-// transport-neutral Kind (standard v11 S9), so any presentation layer
+// text, raw input never embedded . They declare their
+// transport-neutral Kind , so any presentation layer
 // maps them without the core knowing the transport.
 var (
 	errEmptyLongURL     = validationError("the long URL must be a non-empty http/https URL")
@@ -42,18 +42,18 @@ type LongURL struct {
 //
 // Rules, minimal and documented:
 //
-//   - non-empty after trimming surrounding whitespace (users paste URLs
-//     with stray spaces; trimming here is input hygiene, not business
-//     mutation — the stored target keeps its trimmed form);
-//   - must parse as an absolute URL (net/url.Parse);
-//   - scheme must be http or https — anything else (ftp, javascript,
-//     data, ...) is rejected outright: v1 codes are meant to be visited
-//     in browsers, and javascript:/data: URLs are the classic phishing
-//     vector for a redirector;
-//   - host must be non-empty ("http://" is not a usable target);
-//   - userinfo (http://user:pass@host) is rejected: it exists to confuse
-//     viewers about the real destination (evil@example.com tricks) and
-//     has no legitimate v1 use. This is the one deliberate extra rule.
+// - non-empty after trimming surrounding whitespace (users paste URLs
+// with stray spaces; trimming here is input hygiene, not business
+// mutation — the stored target keeps its trimmed form);
+// - must parse as an absolute URL (net/url.Parse);
+// - scheme must be http or https — anything else (ftp, javascript,
+// data, ..) is rejected outright: v1 codes are meant to be visited
+// in browsers, and javascript:/data: URLs are the classic phishing
+// vector for a redirector;
+// - host must be non-empty ("http://" is not a usable target);
+// - userinfo (http://user:pass@host) is rejected: it exists to confuse
+// viewers about the real destination (evil@example.com tricks) and
+// has no legitimate v1 use. This is the one deliberate extra rule.
 //
 // Fragments and query strings are preserved as-is.
 //
