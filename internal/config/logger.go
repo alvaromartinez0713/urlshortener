@@ -1,10 +1,9 @@
-// This file owns the process logger factory inside config (ADR-003;
-// standard v11: internal log config lives under config/). The Wrap
-// decorator makes a handler request-correlation aware (S30/T32): it adds
+// This file owns the process logger factory inside config. The Wrap
+// decorator makes a handler request-correlation aware : it adds
 // the request id from the record's context as a request_id attribute, so
 // every log line of one request — access lines, error lines, use-case
 // warnings — shares the same id and greps together. Wrap makes a handler
-// request-correlation aware (S30/T32): it adds the request id from the
+// request-correlation aware : it adds the request id from the
 // record's context as a request_id attribute, so every log line of one
 // request — access lines, error lines, use-case warnings — shares the
 // same id and greps together.
@@ -45,7 +44,7 @@ func (w wrap) Handle(ctx context.Context, r slog.Record) error {
 		injected = true
 	}
 	if clientID, ok := requestid.ClientFromContext(ctx); ok {
-		// S31: the client id travels under its OWN attribute — it can
+		//: the client id travels under its OWN attribute — it can
 		// never be mistaken for the authoritative internal id.
 		if !injected {
 			r = r.Clone()

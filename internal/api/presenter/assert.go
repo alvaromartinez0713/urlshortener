@@ -11,7 +11,7 @@ import (
 // application/problem+json and the type (exactly wantType), title,
 // status and detail members. Error-presentation tests and the router
 // test assert problem responses through this one helper instead of
-// hand-copied assertion copies (S12).
+// hand-copied assertion copies .
 //
 // It lives in the api package on purpose: api owns the problem-details
 // contract, so its assertion travels with it.

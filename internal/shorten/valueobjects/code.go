@@ -20,7 +20,7 @@ const (
 	Base62Base = uint64(len(base62Alphabet))
 
 	// errInvalidCodeShape is user-safe fixed text; raw input never reaches
-	// the message (S25). Wrapping embeds it for logs only.
+	// the message . Wrapping embeds it for logs only.
 	errInvalidCodeShape = shapeError("the provided value is not a valid short code")
 )
 

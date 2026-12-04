@@ -1,9 +1,9 @@
 // Command api is the composition root and entry point of the process
-// (standard v11: the root lives in cmd/<bin>/main.go; extra wiring goes to
+// (the root lives in cmd/<bin>/main.go; extra wiring goes to
 // internal/app only when a second binary needs it). It owns every
 // construction and wiring step — logger, configuration, database pool,
 // migrations, adapter + use case composition, router assembly, server
-// lifecycle and graceful shutdown (S14). It contains no business logic.
+// lifecycle and graceful shutdown . It contains no business logic.
 package main
 
 import (
@@ -36,10 +36,10 @@ import (
 )
 
 func main() {
-	// Logging is the process's FIRST tool (ADR-003): the JSON logger is
+	// Logging is the process's FIRST tool: the JSON logger is
 	// built and installed as slog default BEFORE anything can fail, so
 	// config errors and fatal lines are already structured. The level
-	// starts at INFO; run() lowers it to WARN in prod right after the
+	// starts at INFO; run lowers it to WARN in prod right after the
 	// environment is known.
 	logger := newLogger()
 
@@ -73,7 +73,7 @@ func run(logger *slog.Logger) error {
 }
 
 // applyEnv derives the framework-facing defaults of the environment
-// (standard v11 rule: differences BETWEEN environments are exactly these
+// (rule: differences BETWEEN environments are exactly these
 // derived knobs; any further env-specific behavior declares its own env
 // var in config instead of branching on Env).
 func applyEnv(logger *slog.Logger, env config.Environment) {
@@ -87,9 +87,9 @@ func applyEnv(logger *slog.Logger, env config.Environment) {
 }
 
 // newLogger builds the structured JSON logger and installs it as the
-// process default (S13, ADR-003). The level is a live LevelVar so prod
+// process default. The level is a live LevelVar so prod
 // can lower noise after the environment is known (config.SetWarnLevel).
-// The handler is wrapped with config.Wrap (S30): any record logged with a
+// The handler is wrapped with config.Wrap : any record logged with a
 // request context carrying a request id gains a request_id attribute.
 func newLogger() *slog.Logger {
 	logger := slog.New(config.Wrap(slog.NewJSONHandler(os.Stdout, config.LogOptions())))
@@ -97,7 +97,7 @@ func newLogger() *slog.Logger {
 	return logger
 }
 
-// connectDatabase owns the DATABASE PHASE (S20): connect with a hard 5s
+// connectDatabase owns the DATABASE PHASE : connect with a hard 5s
 // budget (a database that takes longer is down for startup purposes —
 // fail fast and let the supervisor restart), then migrations under their
 // OWN deadline. Wrapping uses %w so callers can errors.Is/As through it.
