@@ -1,15 +1,20 @@
-// Package logx holds slog handler wrappers. Wrap makes a handler
+// This file owns the process logger factory inside config (ADR-003;
+// standard v11: internal log config lives under config/). The Wrap
+// decorator makes a handler request-correlation aware (S30/T32): it adds
+// the request id from the record's context as a request_id attribute, so
+// every log line of one request — access lines, error lines, use-case
+// warnings — shares the same id and greps together. Wrap makes a handler
 // request-correlation aware (S30/T32): it adds the request id from the
 // record's context as a request_id attribute, so every log line of one
 // request — access lines, error lines, use-case warnings — shares the
 // same id and greps together.
-package logx
+package config
 
 import (
 	"context"
 	"log/slog"
-
-	"urlshortener/internal/platform/requestid"
+	
+	"urlshortener/internal/api/middleware/requestid"
 )
 
 // wrap is a slog.Handler decorator that injects the context's request id
@@ -58,4 +63,20 @@ func (w wrap) WithAttrs(attrs []slog.Attr) slog.Handler {
 // WithGroup delegates to the wrapped handler.
 func (w wrap) WithGroup(name string) slog.Handler {
 	return wrap{inner: w.inner.WithGroup(name)}
+}
+
+// logLevel is the live level of the process logger: INFO by default (dev),
+// lowerable to WARN in prod once the environment is known.
+var logLevel = new(slog.LevelVar)
+
+// LogOptions returns the handler options wired to the live level, for the
+// JSON handler built in the composition root.
+func LogOptions() *slog.HandlerOptions {
+	return &slog.HandlerOptions{Level: logLevel}
+}
+
+// SetWarnLevel lowers the process logger to WARN (prod): the access line
+// and process INFO records go quiet; failures still log.
+func SetWarnLevel() {
+	logLevel.Set(slog.LevelWarn)
 }

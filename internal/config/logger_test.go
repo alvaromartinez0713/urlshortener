@@ -1,4 +1,4 @@
-package logx_test
+package config_test
 
 // Unit tests for the context-aware slog wrapper (S30/T32): when the
 // record's context carries a request id, every record gains a
@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
-	"urlshortener/internal/platform/logx"
-	"urlshortener/internal/platform/requestid"
+	"urlshortener/internal/config"
+	"urlshortener/internal/api/middleware/requestid"
 )
 
 type record struct {
@@ -37,7 +37,7 @@ func (h *captureHandler) WithGroup(string) slog.Handler      { return h }
 
 func TestWrapAddsRequestIDFromContext(t *testing.T) {
 	h := &captureHandler{}
-	logger := slog.New(logx.Wrap(h))
+	logger := slog.New(config.Wrap(h))
 
 	ctx := requestid.Put(context.Background(), "corr-42")
 	logger.InfoContext(ctx, "handling request", slog.String("method", "GET"))
@@ -64,7 +64,7 @@ func TestWrapAddsRequestIDFromContext(t *testing.T) {
 
 func TestWrapWithoutRequestIDLeavesRecordUntouched(t *testing.T) {
 	h := &captureHandler{}
-	logger := slog.New(logx.Wrap(h))
+	logger := slog.New(config.Wrap(h))
 
 	logger.WarnContext(context.Background(), "no correlation here", slog.String("k", "v"))
 
@@ -82,7 +82,7 @@ func TestWrapWithoutRequestIDLeavesRecordUntouched(t *testing.T) {
 
 func TestWrapDelegatesEnabled(t *testing.T) {
 	h := &captureHandler{}
-	if !logx.Wrap(h).Enabled(context.Background(), slog.LevelDebug) {
+	if !config.Wrap(h).Enabled(context.Background(), slog.LevelDebug) {
 		t.Error("Wrap did not delegate Enabled to the wrapped handler")
 	}
 	_ = time.Now // keep the time import anchored if assertions evolve
@@ -94,7 +94,7 @@ func TestWrapDelegatesEnabled(t *testing.T) {
 func TestWrapInjectsClientRequestID(t *testing.T) {
 	h := &captureHandler{}
 	ctx := requestid.PutClient(context.Background(), "client-correlation.42")
-	if err := logx.Wrap(h).Handle(ctx, slog.NewRecord(time.Now(), slog.LevelWarn, "with client id", 0)); err != nil {
+	if err := config.Wrap(h).Handle(ctx, slog.NewRecord(time.Now(), slog.LevelWarn, "with client id", 0)); err != nil {
 		t.Fatalf("Handle: %v", err)
 	}
 	if len(h.records) != 1 {

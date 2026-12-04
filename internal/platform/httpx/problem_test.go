@@ -10,7 +10,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"urlshortener/internal/platform/requestid"
+	"urlshortener/internal/api/middleware/requestid"
 )
 
 // Contract tests for the shared problem-details builder (S9): the wire

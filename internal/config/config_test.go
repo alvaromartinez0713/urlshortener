@@ -1,6 +1,7 @@
 package config
 
 import (
+	"os"
 	"testing"
 	"time"
 )
@@ -202,5 +203,44 @@ func TestLoad_CacheMaxEntries(t *testing.T) {
 				t.Errorf("CacheMaxEntries = %d, want %d", cfg.CacheMaxEntries, tt.want)
 			}
 		})
+	}
+}
+
+// TestLoad_APPEnv (standard v11 S4): APP_ENV defaults to dev, accepts the
+// known values, and rejects unknown garbage at Load — never mid-request.
+func TestLoad_APPEnv(t *testing.T) {
+	t.Setenv("DATABASE_URL", "postgres://test")
+	if os.Getenv("PORT") != "" {
+		t.Setenv("PORT", "8080")
+	}
+
+	if err := os.Unsetenv("APP_ENV"); err == nil {
+		cfg, err := Load()
+		if err != nil {
+			t.Fatalf("default APP_ENV: %v", err)
+		}
+		if cfg.Env != EnvDev {
+			t.Errorf("default Env = %q, want dev", cfg.Env)
+		}
+	}
+
+	for _, tc := range []struct {
+		in      string
+		want    Environment
+		wantErr bool
+	}{
+		{"dev", EnvDev, false},
+		{"prod", EnvProd, false},
+		{"staging", "", true},
+	} {
+		t.Setenv("APP_ENV", tc.in)
+		cfg, err := Load()
+		if tc.wantErr != (err != nil) {
+			t.Errorf("APP_ENV %q err = %v, wantErr %v", tc.in, err, tc.wantErr)
+			continue
+		}
+		if !tc.wantErr && cfg.Env != tc.want {
+			t.Errorf("APP_ENV %q: Env = %q, want %q", tc.in, cfg.Env, tc.want)
+		}
 	}
 }
