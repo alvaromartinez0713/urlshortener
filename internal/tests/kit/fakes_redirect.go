@@ -8,13 +8,11 @@ import (
 	"urlshortener/internal/redirect"
 )
 
-// RecordingFinder is a hand-written redirect.Finder: it records lookups
-// (knowing whether the read path touched the source of truth is how the
-// cache-first behavior is pinned) and resolves codes against a canned
-// table.
+// RecordingFinder is a hand-written redirect.Finder that resolves codes against a canned table and records lookups.
 type RecordingFinder struct {
-	solved  map[string]string // canned resolutions
-	Lookups []string          // lookup log, in order
+	solved map[string]string
+	// Lookups is the lookup log, in order.
+	Lookups []string
 }
 
 func (f *RecordingFinder) Resolve(_ context.Context, code string) (string, error) {
@@ -35,23 +33,27 @@ func (f *RecordingFinder) Solved(code, target string) *RecordingFinder {
 	return f
 }
 
-// NotFoundErr exposes the canned not-found failure for error injections.
+// NotFoundErr is the canned not-found error for error injection.
 var NotFoundErr = redirect.NotFound
 
-// ErringFinder always fails with the given error: for degrade-path pins.
+// ErringFinder always fails with the given error.
 type ErringFinder struct{ TheErr error }
 
 func (f ErringFinder) Resolve(context.Context, string) (string, error) {
 	return "", f.TheErr
 }
 
-// FakeCache is a hand-written in-memory redirect.Cache: it records lookups and can inject Get/Put failures.
+// FakeCache is a hand-written in-memory redirect.Cache that records lookups and injects failures.
 type FakeCache struct {
-	mu       sync.Mutex
-	store    map[string]string
-	Lookups  []string
-	GetErr   error // canned failure returned by Get (nil = healthy)
-	PutErr   error // canned failure returned by Put (nil = healthy)
+	mu    sync.Mutex
+	store map[string]string
+	// Lookups is the lookup log, in order.
+	Lookups []string
+	// GetErr is the canned failure returned by Get (nil = healthy).
+	GetErr error
+	// PutErr is the canned failure returned by Put (nil = healthy).
+	PutErr error
+	// Degraded reports whether a canned failure has been hit.
 	Degraded bool
 }
 
@@ -88,6 +90,5 @@ func (c *FakeCache) Prime(code, longURL string) {
 	c.store[code] = longURL
 }
 
-// ErrorsOnlyErr is a generic infrastructure error of no declared intent:
-// everything unknown must map to the generic internal treatment.
+// ErrOnlyErr is a generic infrastructure error with no declared intent.
 var ErrOnlyErr = errors.New("connection reset by unknown failure")

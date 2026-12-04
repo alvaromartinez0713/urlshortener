@@ -1,7 +1,4 @@
-// Package acceptance is the acceptance pillar of the suite: endpoint
-// behavior through the public HTTP interface over hand-written fakes, no
-// Docker. No interaction counting: every assertion is observable
-// behavior (status, body, headers, persisted state).
+// Package acceptance is the acceptance pillar of the suite: endpoint behavior through the public HTTP interface over hand-written fakes.
 package acceptance_test
 
 import (
@@ -52,7 +49,6 @@ func bodyString(t *testing.T, resp *http.Response) string {
 	return string(b)
 }
 
-// TestCreateHappyPath: 201 + code + short_url with the public origin.
 func TestCreateHappyPath(t *testing.T) {
 	repo := &kit.FakeRepository{}
 	gen := &kit.FakeCodeGenerator{Seqs: []uint64{61}}
@@ -62,7 +58,7 @@ func TestCreateHappyPath(t *testing.T) {
 	if resp.StatusCode != http.StatusCreated {
 		t.Fatalf("status = %d, want 201 (body %v)", resp.StatusCode, m)
 	}
-	if m["code"] != "z" { // Base62 of 61 over the pinned alphabet
+	if m["code"] != "z" {
 		t.Fatalf("code = %v, want z", m["code"])
 	}
 	if m["short_url"] != "https://sho.rt/z" {
@@ -70,7 +66,6 @@ func TestCreateHappyPath(t *testing.T) {
 	}
 }
 
-// TestCreateTrailingSlashBaseURL: "/" normalization of the public origin.
 func TestCreateTrailingSlashBaseURL(t *testing.T) {
 	repo := &kit.FakeRepository{}
 	gen := &kit.FakeCodeGenerator{Seqs: []uint64{10}}
@@ -161,7 +156,6 @@ func TestCollisionRetryBounded(t *testing.T) {
 	})
 }
 
-// TestRedirectKnownCode: 301 with Location EXACTLY the stored target.
 func TestRedirectKnownCode(t *testing.T) {
 	finder := (&kit.RecordingFinder{}).Solved("abc", "https://example.com/target")
 	srv, _ := server(t, &kit.FakeRepository{}, &kit.FakeCodeGenerator{Seqs: []uint64{1}}, finder, kit.NewFakeCache(), "https://sho.rt")
@@ -180,7 +174,6 @@ func TestRedirectKnownCode(t *testing.T) {
 	}
 }
 
-// TestRedirectUnknownCode: 404 problem with the pinned not-found detail.
 func TestRedirectUnknownCode(t *testing.T) {
 	finder := &kit.RecordingFinder{}
 	srv, _ := server(t, &kit.FakeRepository{}, &kit.FakeCodeGenerator{Seqs: []uint64{1}}, finder, kit.NewFakeCache(), "https://sho.rt")
@@ -226,7 +219,6 @@ func TestRedirectImpossibleCodeNeverTouchesReadPath(t *testing.T) {
 	}
 }
 
-// TestCacheFirstRead: a hit answers without the source of truth.
 func TestCacheFirstRead(t *testing.T) {
 	finder := (&kit.RecordingFinder{}).Solved("abc", "https://example.com/t")
 	cache := kit.NewFakeCache()
@@ -247,7 +239,6 @@ func TestCacheFirstRead(t *testing.T) {
 	}
 }
 
-// TestCacheSilentDegrade: Get error falls to the source of truth, Put error is ignored.
 func TestCacheSilentDegrade(t *testing.T) {
 	finder := (&kit.RecordingFinder{}).Solved("abc", "https://example.com/t")
 	cache := kit.NewFakeCache()
@@ -269,7 +260,6 @@ func TestCacheSilentDegrade(t *testing.T) {
 	}
 }
 
-// TestHealthz + unknown route + request-id header presence.
 func TestCrossCuttingResponses(t *testing.T) {
 	repo := &kit.FakeRepository{}
 	gen := &kit.FakeCodeGenerator{Seqs: []uint64{1}}
@@ -312,7 +302,6 @@ func TestCrossCuttingResponses(t *testing.T) {
 	})
 }
 
-// TestInternalErrorGeneric: an unknown-provenance failure renders the canonical generic detail.
 func TestInternalErrorGeneric(t *testing.T) {
 	repo := &kit.FakeRepository{SaveErrs: []error{kit.ErrOnlyErr}}
 	gen := &kit.FakeCodeGenerator{Seqs: []uint64{1}}
@@ -330,7 +319,6 @@ func TestInternalErrorGeneric(t *testing.T) {
 	}
 }
 
-// TestKindTaxonomySanity: the fakes' sentinel errors classify to the intended kinds.
 func TestKindTaxonomySanity(t *testing.T) {
 	if kind, _ := kinds.KindOf(redirect.NotFound); kind != kinds.NotFound {
 		t.Fatalf("NotFound classified %+v, want NotFound kind", kind)

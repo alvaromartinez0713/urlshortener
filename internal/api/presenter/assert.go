@@ -6,10 +6,7 @@ import (
 	"testing"
 )
 
-// AssertProblem asserts the full RFC 9457 wire contract of a problem
-// response: Content-Type application/problem+json and the type (exactly
-// wantType), title, status and detail members. It lives in the api
-// package because api owns the problem-details contract.
+// AssertProblem asserts the response is an RFC 9457 problem document with the wanted status and type.
 func AssertProblem(t testing.TB, rec *httptest.ResponseRecorder, wantStatus int, wantType string) {
 	t.Helper()
 	if got := rec.Header().Get("Content-Type"); got != "application/problem+json" {

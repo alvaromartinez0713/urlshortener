@@ -1,7 +1,4 @@
-// Package e2e is the end-to-end pillar of the suite: full HTTP flows
-// over the real composition (real Postgres via the shared testcontainer,
-// real migration, real in-memory cache). One process-scoped container;
-// clean skips without Docker.
+// Package e2e is the end-to-end pillar of the suite: full HTTP flows over the real composition backed by Postgres.
 package e2e_test
 
 import (
@@ -70,7 +67,6 @@ func TestFullShortenRedirectRoundTrip(t *testing.T) {
 	}
 }
 
-// TestE2EUnknownCodeProblem: real database miss answers the 404 problem.
 func TestE2EUnknownCodeProblem(t *testing.T) {
 	srv, _ := anchor(t, "https://e2e.test")
 	resp, err := noRedirectClient().Get(srv.URL + "/zzzzz9")

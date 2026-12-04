@@ -17,8 +17,7 @@ import (
 	shortendata "urlshortener/internal/shorten/data"
 )
 
-// ComposeReal wires the production stack over the shared testcontainer
-// Postgres with the composition root's own constructors, and closes the pool at test end.
+// ComposeReal wires the production stack over the shared testcontainer Postgres.
 func ComposeReal(t *testing.T, databaseURL, baseURL string) *gin.Engine {
 	t.Helper()
 
@@ -34,8 +33,8 @@ func ComposeReal(t *testing.T, databaseURL, baseURL string) *gin.Engine {
 		t.Fatalf("migrations on test postgres: %v", err)
 	}
 
-	repo := shortendata.NewPostgresRepository(pool) // also implements CodeGenerator
-	cache := cachecfg.NewMemory(0, 0)               // defensive defaults
+	repo := shortendata.NewPostgresRepository(pool)
+	cache := cachecfg.NewMemory(0, 0)
 	finder := redirectdata.NewPostgresFinder(pool)
 
 	shortenUC := shorten.NewUseCase(repo, repo)

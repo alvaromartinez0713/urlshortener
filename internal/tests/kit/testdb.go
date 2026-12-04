@@ -11,18 +11,15 @@ import (
 	"github.com/testcontainers/testcontainers-go/modules/postgres"
 )
 
-// migrateBudget mirrors the composition root's migration deadline.
 const migrateBudget = 30 * time.Second
 
-// containerOnce + sharedURL lazily start ONE Postgres testcontainer shared suite-wide per process.
 var (
 	containerOnce sync.Once
 	sharedURL     string
 	sharedErr     error
 )
 
-// SharedDatabaseURL returns the shared testcontainer's connection string, starting it on first use.
-// Tests skip when Docker is unavailable (TEST_NO_DOCKER or no docker daemon reachable).
+// SharedDatabaseURL starts the shared Postgres testcontainer on first use and returns its connection string.
 func SharedDatabaseURL(t *testing.T) string {
 	t.Helper()
 	if os.Getenv("TEST_NO_DOCKER") != "" {
