@@ -20,29 +20,17 @@ func NewHandler(uc *redirect.UseCase) *Handler {
 	return &Handler{uc: uc}
 }
 
-// Redirect handles GET /:code:
+// Redirect handles GET /:code: 301 with Location set to the stored
+// target on success; 404 problem details for an unknown code; 5xx for
+// infrastructure failures. It renders no error responses — failures are
+// attached via c.Error() and the error middleware is the one place that
+// renders and logs problems.
 //
-//   - 301 with Location set to the stored target on success;
-//   - 404 problem details for an unknown code (NotFound kind);
-//   - 5xx problem details for infrastructure failures — internal error
-//     text never reaches the user.
-//
-// The handler renders NO error responses. Failures are attached via
-// c.Error() and the error middleware (internal/api) is the single place
-// that renders the problem and logs the failure. The 301 below is the
-// only response a handler writes.
-//
-// 301 vs 302, documented: v1 mandates a permanent redirect. 301 lets
-// browsers and proxies cache the mapping, which is correct because codes
-// are immutable — there is no API to re-point a code. If codes ever
-// become mutable, this must be revisited (a cached 301 hides re-pointings
-// from clients that saw it).
-//
-// Location exactness: gin's c.Redirect delegates to net/http.Redirect,
-// which hex-escapes only non-ASCII bytes of the target. The stored target
-// was already validated by shorten's value objects (absolute http/https
-// with a host); a pure-ASCII target appears in the Location header
-// exactly as stored.
+// 301 (not 302) is a permanent redirect, correct because codes are
+// immutable; a mutable-code future would have to revisit it. gin's
+// c.Redirect delegates to net/http.Redirect, which hex-escapes only
+// non-ASCII bytes, so a pure-ASCII target appears in Location exactly
+// as stored.
 func (h *Handler) Redirect(c *gin.Context) {
 	r, err := h.uc.Resolve(c.Request.Context(), c.Param("code"))
 	if err != nil {

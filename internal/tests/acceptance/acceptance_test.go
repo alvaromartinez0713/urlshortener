@@ -22,8 +22,7 @@ import (
 	kit "urlshortener/internal/tests/kit"
 )
 
-// server builds an acceptance server over the given fakes with a fixed
-// public base URL, so short_url assertions can include it verbatim.
+// server builds an acceptance server over the given fakes with a fixed public base URL.
 func server(t *testing.T, repo shorten.Repository, gen shorten.CodeGenerator, finder redirect.Finder, cache redirect.Cache, baseURL string) (*httptest.Server, string) {
 	t.Helper()
 	router := kit.Compose(t, repo, gen, finder, cache, baseURL)
@@ -82,9 +81,6 @@ func TestCreateTrailingSlashBaseURL(t *testing.T) {
 	}
 }
 
-// TestCreateMalformedJSON: transport-shaped input failure — the pinned
-// current contract (see internal/api/presenter ProblemFor): 422 with the
-// invalid-input type and the declared fixed detail.
 func TestCreateMalformedJSON(t *testing.T) {
 	repo := &kit.FakeRepository{}
 	gen := &kit.FakeCodeGenerator{Seqs: []uint64{0}}
@@ -105,9 +101,6 @@ func TestCreateMalformedJSON(t *testing.T) {
 	}
 }
 
-// TestInvalidURLInputs: every attribute-rule rejection is a 422 problem
-// with pinned fixed detail (sentinel text) and the raw input in the BODY
-// never echoed.
 func TestInvalidURLInputs(t *testing.T) {
 	repo := &kit.FakeRepository{}
 	gen := &kit.FakeCodeGenerator{Seqs: []uint64{0, 1, 2, 3, 4}}
@@ -139,8 +132,6 @@ func TestInvalidURLInputs(t *testing.T) {
 	}
 }
 
-// TestCollisionRetryBounded: two collisions then success = 201; three
-// = exhausted 500; sequence consumed 4 times total in the crash case.
 func TestCollisionRetryBounded(t *testing.T) {
 	t.Run("recovers after collisions", func(t *testing.T) {
 		gen := &kit.FakeCodeGenerator{Seqs: []uint64{1, 2, 3}}
@@ -213,8 +204,6 @@ func TestRedirectUnknownCode(t *testing.T) {
 	}
 }
 
-// TestRedirectImpossibleCodeNeverTouchesReadPath: garbage probes are
-// rejected by the shape predicate before any cache or finder call.
 func TestRedirectImpossibleCodeNeverTouchesReadPath(t *testing.T) {
 	finder := &kit.RecordingFinder{}
 	cache := kit.NewFakeCache()
@@ -258,8 +247,7 @@ func TestCacheFirstRead(t *testing.T) {
 	}
 }
 
-// TestCacheSilentDegrade: Get failure falls to the source of truth; Put
-// failure is ignored; the request still succeeds.
+// TestCacheSilentDegrade: Get error falls to the source of truth, Put error is ignored.
 func TestCacheSilentDegrade(t *testing.T) {
 	finder := (&kit.RecordingFinder{}).Solved("abc", "https://example.com/t")
 	cache := kit.NewFakeCache()
@@ -324,8 +312,7 @@ func TestCrossCuttingResponses(t *testing.T) {
 	})
 }
 
-// TestInternalErrorGeneric: unknown-provenance failure → canonical
-// generic detail, no internals leaked.
+// TestInternalErrorGeneric: an unknown-provenance failure renders the canonical generic detail.
 func TestInternalErrorGeneric(t *testing.T) {
 	repo := &kit.FakeRepository{SaveErrs: []error{kit.ErrOnlyErr}}
 	gen := &kit.FakeCodeGenerator{Seqs: []uint64{1}}
@@ -343,8 +330,7 @@ func TestInternalErrorGeneric(t *testing.T) {
 	}
 }
 
-// TestKindTaxonomySanity: the transport-neutral classifier resolves the
-// fakes' intents (pins internal/errors against accidental drift).
+// TestKindTaxonomySanity: the fakes' sentinel errors classify to the intended kinds.
 func TestKindTaxonomySanity(t *testing.T) {
 	if kind, _ := kinds.KindOf(redirect.NotFound); kind != kinds.NotFound {
 		t.Fatalf("NotFound classified %+v, want NotFound kind", kind)

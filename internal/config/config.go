@@ -1,3 +1,6 @@
+// Package config is the process's single environment reader: every
+// deployment setting enters through Load and flows down as plain values.
+// No other package may call os.Getenv or re-implement env fallbacks.
 package config
 
 import (
@@ -8,17 +11,8 @@ import (
 	"time"
 )
 
-// Config holds process-level settings. It is constructed only in the
-// composition root (cmd/api/main.go); nothing in the business core
-// depends on it.
-//
-// : this package is the SINGLE environment reader of the process. No
-// other package — the composition root included — may call os.Getenv or
-// re-implement env fallbacks; every deployment setting enters through
-// Config.Load and flows down as plain values.
-// Environment names a deployment target the process derives framework
-// knobs from : anything further declares its own env var
-// instead of branching on Env.
+// Environment names a deployment target that framework-facing knobs (gin
+// mode, log level) are derived from.
 type Environment string
 
 const (
@@ -26,34 +20,36 @@ const (
 	EnvProd Environment = "prod"
 )
 
+// Config holds the process-level settings Load reads from the environment.
+// It is constructed only in the composition root.
 type Config struct {
-	// Env is the deployment target: APP_ENV, default dev, validated
-	// against the known set — garbage fails Load, never mid-request.
+	// Env is the deployment target (APP_ENV, default dev, must be dev or
+	// prod); garbage fails Load.
 	Env Environment
 
-	Port        string
+	// Port is the TCP listen port (PORT, default 8080, must be 1-65535).
+	Port string
+
+	// DatabaseURL is the PostgreSQL connection string (DATABASE_URL,
+	// required).
 	DatabaseURL string
-	// BaseURL is the public origin of generated short URLs (e.g.
-	// "http://localhost:8080/hello" → "http://localhost:8080/<code>").
-	// It defaults to "http://localhost:"+Port; the default depends on
-	// Port, so it is built here in Load, the one place that sees both.
+
+	// BaseURL is the public origin of generated short URLs (BASE_URL,
+	// default "http://localhost:"+Port).
 	BaseURL string
-	// CacheTTL is the expiry of in-memory redirect-cache entries :
-	// CACHE_TTL, a Go duration string ("5m", "90s", ..), default 5m.
-	// Codes are immutable in v1 , so the TTL bounds MEMORY, not
-	// consistency — no invalidation exists or is needed.
+
+	// CacheTTL is the expiry of in-memory redirect-cache entries (CACHE_TTL,
+	// a Go duration string, default 5m). Codes are immutable, so it bounds
+	// memory, not consistency.
 	CacheTTL time.Duration
-	// CacheMaxEntries is the hard cap on cached codes :
-	// CACHE_MAX_ENTRIES, a positive integer, default 10000. Zero and
-	// negative caps are garbage (the cache could hold nothing) and fail
-	// Load — the same fail-early rule as PORT .
+
+	// CacheMaxEntries is the cap on distinct cached codes (CACHE_MAX_ENTRIES,
+	// default 10000, positive).
 	CacheMaxEntries int
 }
 
-// Load reads configuration from the environment. Missing required values are
-// an error: the process refuses to start half-configured (: also a
-// malformed PORT — failing at Listen would detach the failure from its
-// cause).
+// Load reads configuration from the environment. Missing or malformed
+// required values are errors: the process refuses to start half-configured.
 func Load() (Config, error) {
 	env := Environment(envOr("APP_ENV", string(EnvDev)))
 	if env != EnvDev && env != EnvProd {
@@ -75,9 +71,6 @@ func Load() (Config, error) {
 		return Config{}, errors.New("config: DATABASE_URL is required")
 	}
 
-	// Cache knobs  come from the same single env reader .
-	//: a non-positive TTL is a config error, not a silently clamped
-	// value — the same fail-at-config-time rule as PORT .
 	ttl, err := time.ParseDuration(envOr("CACHE_TTL", "5m"))
 	if err != nil {
 		return Config{}, fmt.Errorf("config: CACHE_TTL is not a valid duration: %w", err)
@@ -98,10 +91,9 @@ func Load() (Config, error) {
 	return cfg, nil
 }
 
-// validatePort accepts a usable TCP listen port: a decimal integer in
-// [1, 65535]. Port 0 would make the OS assign a random port — fine for
-// ephemeral services, wrong for a configured deployment whose BaseURL
-// must match, so it is rejected.
+// validatePort accepts a decimal integer TCP port in [1, 65535]. Port 0 is
+// rejected because an OS-assigned random port cannot match the configured
+// BaseURL.
 func validatePort(port string) error {
 	n, err := strconv.Atoi(port)
 	if err != nil {
@@ -113,6 +105,7 @@ func validatePort(port string) error {
 	return nil
 }
 
+// envOr returns the env value for key, or fallback when unset or empty.
 func envOr(key, fallback string) string {
 	if v := os.Getenv(key); v != "" {
 		return v

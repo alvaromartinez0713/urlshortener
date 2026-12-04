@@ -7,8 +7,7 @@ type CreateRequest struct {
 	URL string `json:"url"`
 }
 
-// CreateResponse is the create response shape: the code and the public
-// short URL composed by the API presentation.
+// CreateResponse is the create response shape: {"code", "short_url"}.
 type CreateResponse struct {
 	Code     string `json:"code"`
 	ShortURL string `json:"short_url"`

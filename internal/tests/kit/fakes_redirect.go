@@ -45,8 +45,7 @@ func (f ErringFinder) Resolve(context.Context, string) (string, error) {
 	return "", f.TheErr
 }
 
-// FakeCache is a hand-written in-memory redirect.Cache: records whether
-// the read path used it, and can inject Get/Put failures.
+// FakeCache is a hand-written in-memory redirect.Cache: it records lookups and can inject Get/Put failures.
 type FakeCache struct {
 	mu       sync.Mutex
 	store    map[string]string

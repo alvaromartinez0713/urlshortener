@@ -11,33 +11,23 @@ import (
 	"github.com/pressly/goose/v3"
 )
 
-// migrationsFS embeds the goose SQL migrations (Up/Down annotated files).
-// Embedding keeps the binary self-contained: the composition root needs
-// no data directory on disk.
+// migrationsFS embeds the goose SQL migrations, keeping the binary
+// self-contained.
 //
 //go:embed migrations/*.sql
 var migrationsFS embed.FS
 
-// RunMigrations applies the embedded goose migrations. It is called by
-// the composition root at startup (T4 wiring) before the server accepts
-// traffic, and by the sociable tests before exercising the adapter.
-//
-// Design : ordering, tracking and concurrent-start safety are owned
-// by goose, not custom code. The provider runs against a database/sql
-// view of the existing *pgxpool.Pool (stdlib.OpenDBFromPool); closing
-// that view does not close the caller-owned pool. Provider defaults are
-// deliberately quiet (no verbose logging) — startup logs stay the
-// composition root's business. Down migrations exist in every file for
-// operators; they are never run automatically.
-//
-// Fresh-database semantics only (v1 dev): no compatibility with the old
-// hand-rolled schema_migrations table is provided.
+// RunMigrations applies the embedded goose migrations; the composition root
+// calls it at startup before the server accepts traffic. Ordering, tracking
+// and concurrent-start safety belong to goose. The database/sql view it runs
+// on is closed here without closing the caller-owned pool, and down
+// migrations are never run automatically.
 func RunMigrations(ctx context.Context, pool *pgxpool.Pool) error {
 	db := stdlib.OpenDBFromPool(pool)
 	defer db.Close()
 
-	// Goose collects migration files with a root-level glob, so it gets
-	// the FS rooted AT the migrations directory, not the package root.
+	// Goose migrates with a root-level glob, so the FS must be rooted at
+	// the migrations directory, not the package root.
 	migrationFiles, err := fs.Sub(migrationsFS, "migrations")
 	if err != nil {
 		return fmt.Errorf("postgres: open embedded migrations: %w", err)

@@ -8,11 +8,9 @@ import (
 )
 
 // RequestLogger emits one INFO access line per request (method, path,
-// status, latency, client IP) via slog, replacing gin.Logger . It is
-// registered INNERMOST (after ProblemRenderer) so its latency measures the
-// application chain, and its access line is written before the error
-// line of the same request — chronological correlation in the output.
-// A nil logger falls back to slog.Default.
+// status, latency, client IP), registered outside the error middleware
+// so it records the final status. A nil logger falls back to
+// slog.Default.
 func RequestLogger(logger *slog.Logger) gin.HandlerFunc {
 	if logger == nil {
 		logger = slog.Default()

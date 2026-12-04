@@ -1,11 +1,7 @@
-// Package requestid owns the request-correlation identity : a
-// short random id per request, optionally honored from an incoming
-// X-Request-ID header, carried in the request context and injected into
-// every slog record by logx.Wrap.
-//
-// It is a pure platform package: no framework, no HTTP — the middleware
-// and handlers translate between headers and this package, so anything
-// (a CLI, a gRPC server) can correlate through the same context contract.
+// Package requestid owns the request-correlation identity: a short
+// random id per request, optionally honored from an incoming X-Request-ID
+// header, carried in the context and injected into every slog record. It
+// is a pure platform package — no framework, no HTTP.
 package requestid
 
 import (
@@ -15,14 +11,11 @@ import (
 )
 
 // maxIncomingLength bounds how much of an attacker-controlled
-// X-Request-ID header may be honored: anything longer is rejected and a
-// fresh id is generated, so hostile input can never bloat log lines.
+// X-Request-ID may be honored; longer input is rejected.
 const maxIncomingLength = 64
 
-// ctxKey is unexported so only this package can store or read the id —
-// other packages cannot collide with (or forge) the context key. The
-// client key  is a distinct type for the same reason: the two
-// identities must never be mistakable for each other.
+// ctxKey is unexported so only this package can store or read the id;
+// clientCtxKey is a distinct type so the two identities never blur.
 type ctxKey struct{}
 
 type clientCtxKey struct{}
@@ -32,35 +25,29 @@ func Put(ctx context.Context, id string) context.Context {
 	return context.WithValue(ctx, ctxKey{}, id)
 }
 
-// FromContext returns the request id stored by Put, and whether one was
-// present. An absent id is the normal case for non-request logging.
+// FromContext returns the request id stored by Put, and whether present.
 func FromContext(ctx context.Context) (string, bool) {
 	id, ok := ctx.Value(ctxKey{}).(string)
 	return id, ok
 }
 
-// PutClient returns a copy of ctx carrying the CLIENT-supplied correlation
-// id : a sanitized incoming X-Request-ID, kept under its own key so
-// it can never be mistaken for — or collide with — the server-generated
-// internal id. Purely informational: for the client's cross-system
-// correlation.
+// PutClient returns a copy of ctx carrying the client-supplied
+// correlation id (a sanitized incoming X-Request-ID), purely for the
+// client's cross-system correlation.
 func PutClient(ctx context.Context, id string) context.Context {
 	return context.WithValue(ctx, clientCtxKey{}, id)
 }
 
-// ClientFromContext returns the client-supplied correlation id stored by
-// PutClient, and whether one was present.
+// ClientFromContext returns the client-supplied id from PutClient, and
+// whether present.
 func ClientFromContext(ctx context.Context) (string, bool) {
 	id, ok := ctx.Value(clientCtxKey{}).(string)
 	return id, ok
 }
 
 // NewID returns a short random request id: 8 crypto/rand bytes as 16
-// lowercase hex characters — small enough to quote in an incident report,
-// with collision odds that make per-request uniqueness a non-issue.
-// If crypto/rand is unavailable (effectively never) it returns "unknown",
-// mirroring the httpx occurrence-id fallback: correlation degrades to
-// path-only instead of failing requests.
+// lowercase hex characters. If crypto/rand is unavailable it returns
+// "unknown": correlation degrades to path-only instead of failing.
 func NewID() string {
 	var b [8]byte
 	if _, err := rand.Read(b[:]); err != nil {
@@ -69,11 +56,10 @@ func NewID() string {
 	return hex.EncodeToString(b[:])
 }
 
-// Sanitize reports whether an incoming X-Request-ID value may be honored,
-// returning it unchanged on acceptance. A value is honored only if it is
-// 1-64 characters over [A-Za-z0-9._-]; ANYTHING else is rejected and the
-// caller generates a fresh id — arbitrary attacker bytes are never echoed
-// into logs or response headers.
+// Sanitize reports whether an incoming X-Request-ID value may be
+// honored, returning it unchanged on acceptance: 1-64 characters over
+// [A-Za-z0-9._-]. Anything else is rejected and a fresh id is generated
+// — attacker bytes are never echoed into logs or response headers.
 func Sanitize(incoming string) (string, bool) {
 	if incoming == "" || len(incoming) > maxIncomingLength {
 		return "", false

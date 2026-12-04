@@ -1,9 +1,6 @@
-// Command api is the composition root and entry point of the process
-// (the root lives in cmd/<bin>/main.go; extra wiring goes to
-// internal/app only when a second binary needs it). It owns every
-// construction and wiring step — logger, configuration, database pool,
-// migrations, adapter + use case composition, router assembly, server
-// lifecycle and graceful shutdown . It contains no business logic.
+// Command api is the process entry point and composition root: it wires the
+// logger, configuration, database, use cases and router, then runs the HTTP
+// server until shutdown. It contains no business logic.
 package main
 
 import (
@@ -36,11 +33,8 @@ import (
 )
 
 func main() {
-	// Logging is the process's FIRST tool: the JSON logger is
-	// built and installed as slog default BEFORE anything can fail, so
-	// config errors and fatal lines are already structured. The level
-	// starts at INFO; run lowers it to WARN in prod right after the
-	// environment is known.
+	// Install the default logger before anything can fail, so config
+	// errors already log as structured records.
 	logger := newLogger()
 
 	if err := run(logger); err != nil {
@@ -49,11 +43,9 @@ func main() {
 	}
 }
 
-// run bootstraps the whole application and blocks until the server stops.
-// It takes no context parameter: the process owns its own lifetime — it
-// listens for SIGINT/SIGTERM itself and shuts the server down gracefully,
-// and the 5s database connect budget creates its own deadline context
-// below. Callers only need the terminal outcome (error or nil).
+// run bootstraps the application and blocks until the server stops,
+// returning the terminal outcome. It takes no context: the process owns its
+// own lifetime, listening for SIGINT/SIGTERM itself.
 func run(logger *slog.Logger) error {
 	cfg, err := config.Load()
 	if err != nil {
@@ -72,10 +64,8 @@ func run(logger *slog.Logger) error {
 	return serve(logger, router, cfg.Port)
 }
 
-// applyEnv derives the framework-facing defaults of the environment
-// (rule: differences BETWEEN environments are exactly these
-// derived knobs; any further env-specific behavior declares its own env
-// var in config instead of branching on Env).
+// applyEnv maps the environment onto framework-facing defaults: the gin
+// mode and, in prod, the logger level.
 func applyEnv(logger *slog.Logger, env config.Environment) {
 	switch env {
 	case config.EnvDev:
@@ -86,21 +76,18 @@ func applyEnv(logger *slog.Logger, env config.Environment) {
 	}
 }
 
-// newLogger builds the structured JSON logger and installs it as the
-// process default. The level is a live LevelVar so prod
-// can lower noise after the environment is known (config.SetWarnLevel).
-// The handler is wrapped with config.Wrap : any record logged with a
-// request context carrying a request id gains a request_id attribute.
+// newLogger builds the structured JSON logger and installs it as the process
+// default. Its level is live (config.SetWarnLevel), and config.Wrap adds each
+// request's id to the records logged with that request's context.
 func newLogger() *slog.Logger {
 	logger := slog.New(config.Wrap(slog.NewJSONHandler(os.Stdout, config.LogOptions())))
 	slog.SetDefault(logger)
 	return logger
 }
 
-// connectDatabase owns the DATABASE PHASE : connect with a hard 5s
-// budget (a database that takes longer is down for startup purposes —
-// fail fast and let the supervisor restart), then migrations under their
-// OWN deadline. Wrapping uses %w so callers can errors.Is/As through it.
+// connectDatabase connects with a hard 5s budget — a slower database counts
+// as down at startup — then runs migrations under their own deadline. Errors
+// are wrapped with %w so callers can errors.Is/As through them.
 func connectDatabase(databaseURL string) (*pgxpool.Pool, error) {
 	connectCtx, cancelConnect := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancelConnect()
@@ -118,13 +105,10 @@ func connectDatabase(databaseURL string) (*pgxpool.Pool, error) {
 	return pool, nil
 }
 
-// buildRouter composes the application: the ONE postgres adapter
-// implements every slice-owned interface (shorten's Repository +
-// CodeGenerator + redirect's Finder); they stay separate interface types
-// so the slices never know the capabilities share a connection pool. The
-// redirect cache is ONE cache.Memory built here from the config knobs —
-// the composition root is the single place that decides WHICH cache
-// engine backs the redirect slice's Cache interface.
+// buildRouter composes the application: one postgres adapter implements
+// every slice-owned interface (shorten's Repository, CodeGenerator;
+// redirect's Finder) and one cache.Memory backs redirect's Cache. This is
+// the single place those technology choices are made.
 func buildRouter(logger *slog.Logger, pool *pgxpool.Pool, baseURL string, cacheTTL time.Duration, cacheMaxEntries int) http.Handler {
 	shortenRepo := shortendata.NewPostgresRepository(pool)
 	cacheAdapter := cachecfg.NewMemory(cacheTTL, cacheMaxEntries)

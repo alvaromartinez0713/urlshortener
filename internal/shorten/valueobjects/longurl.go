@@ -1,6 +1,5 @@
 // Package valueobjects holds the shorten slice's value objects: the
-// immutable, constructor-validated carriers of the slice's business
-// rules. Every attribute rule of the slice lives here and only here.
+// constructor-validated carriers of its attribute rules.
 package valueobjects
 
 import (
@@ -12,57 +11,37 @@ import (
 	kinds "urlshortener/internal/errors"
 )
 
-// Validation errors of the attribute rules. User-safe by review: fixed
-// text, raw input never embedded . They declare their
-// transport-neutral Kind , so any presentation layer
-// maps them without the core knowing the transport.
+// Validation errors of the attribute rules: fixed user-safe text, raw
+// input never embedded, each declaring its transport-neutral Kind.
 var (
 	errEmptyLongURL     = validationError("the long URL must be a non-empty http/https URL")
 	errInvalidLongURL   = validationError("the provided URL is not a valid absolute http/https URL")
 	errInvalidURLScheme = validationError("only http and https URLs are allowed")
 )
 
-// validationError is a user-safe attribute-rule failure with its
-// transport-neutral intention attached. The text is fixed at review:
-// the offending raw input NEVER reaches it — it travels only in the
-// wrapped chain (below), for the logs of any transport that keeps it.
+// validationError is a user-safe attribute-rule failure declaring its
+// transport-neutral Kind; raw input only ever wraps into chains (logs).
 type validationError string
 
 func (e validationError) Error() string         { return string(e) }
 func (e validationError) ErrorKind() kinds.Kind { return kinds.Validation }
 
-// LongURL is the validated URL value the system redirects to: absolute,
-// http/https, with a host and no userinfo (rule details in NewLongURL).
-// Sealed: the only way to build one is NewLongURL.
+// LongURL is the validated URL value the system redirects to (rules in
+// NewLongURL). Sealed: the only way to build one is NewLongURL.
 type LongURL struct {
 	value string
 }
 
-// NewLongURL applies the v1 URL rules and returns the value object.
+// NewLongURL applies the URL rules and returns the value object:
+// non-empty after trimming surrounding whitespace (input hygiene; the
+// stored target keeps its trimmed form), parseable as an absolute URL,
+// scheme http/https only (javascript:/data: are the classic phishing
+// vector for a redirector), host non-empty, and no userinfo — the one
+// deliberate extra rule. Fragments and query strings are preserved.
 //
-// Rules, minimal and documented:
-//
-// - non-empty after trimming surrounding whitespace (users paste URLs
-// with stray spaces; trimming here is input hygiene, not business
-// mutation — the stored target keeps its trimmed form);
-// - must parse as an absolute URL (net/url.Parse);
-// - scheme must be http or https — anything else (ftp, javascript,
-// data, ..) is rejected outright: v1 codes are meant to be visited
-// in browsers, and javascript:/data: URLs are the classic phishing
-// vector for a redirector;
-// - host must be non-empty ("http://" is not a usable target);
-// - userinfo (http://user:pass@host) is rejected: it exists to confuse
-// viewers about the real destination (evil@example.com tricks) and
-// has no legitimate v1 use. This is the one deliberate extra rule.
-//
-// Fragments and query strings are preserved as-is.
-//
-// Raw offending input appears ONLY inside wrapped chain errors for the
-// logs: the returned error wraps the matched sentinel (matching with
-// errors.Is through the chain), so presentations that classify by Kind
-// find the fixed user-safe text, and the full detail (with the quoted
-// input) reaches logs only. The zero value is never valid; on error the
-// caller receives it.
+// Raw offending input appears only in wrapped chain errors for logs; the
+// wrapped sentinel carries the fixed user-safe text and matches
+// errors.Is. On error the value is the zero.
 func NewLongURL(raw string) (LongURL, error) {
 	trimmed := strings.TrimSpace(raw)
 	if trimmed == "" {
@@ -91,8 +70,7 @@ func NewLongURL(raw string) (LongURL, error) {
 // String returns the validated URL text (trimmed form). Immutable.
 func (l LongURL) String() string { return l.value }
 
-// NewLongURLStored builds the value object from a value already stored in
-// the system (read-side trusted rehydration): no rule re-run — the value
-// passed the rules when it was written; revalidating here would only add
-// a failure mode for data that already succeeded them.
+// NewLongURLStored builds the value object from stored data (trusted
+// rehydration): no rule re-run — the value passed the rules at write
+// time.
 func NewLongURLStored(storedValue string) LongURL { return LongURL{value: storedValue} }
