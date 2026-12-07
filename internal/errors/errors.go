@@ -13,8 +13,6 @@ const (
 	Validation
 	// NotFound is the kind for a lookup whose subject matched nothing.
 	NotFound
-	// Conflict is the kind for a request whose subject cannot advance in its current state.
-	Conflict
 )
 
 // Kinded lets an error declare its transport-neutral intention.
