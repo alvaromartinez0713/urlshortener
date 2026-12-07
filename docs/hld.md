@@ -9,7 +9,7 @@ diagrams below.
 
 | View | Artifact |
 | --- | --- |
-| Architecture diagram | `docs/architecture.excalidraw` (+ `architecture-preview.png`) |
+| Architecture diagram | `docs/architecture.excalidraw` (authoritative source; `architecture-preview.png` is a static export that may lag label edits) |
 | Decision records | `docs/decisions.md` (ADR-001..005) |
 
 ## 1. Purpose and scope
