@@ -57,13 +57,12 @@ func run(logger *slog.Logger) error {
 	return serve(logger, router, cfg.Port)
 }
 
-func applyEnv(logger *slog.Logger, env config.Environment) {
+func applyEnv(_ *slog.Logger, env config.Environment) {
 	switch env {
 	case config.EnvDev:
 		gin.SetMode(gin.DebugMode)
 	case config.EnvProd:
 		gin.SetMode(gin.ReleaseMode)
-		config.SetWarnLevel()
 	}
 }
 

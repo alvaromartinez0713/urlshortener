@@ -107,12 +107,6 @@ func ProblemFor(kind kinds.Kind, classified error) Problem {
 			Type:   TypeURI("not-found"),
 			Detail: detail,
 		}
-	case kinds.Conflict:
-		return Problem{
-			Status: http.StatusConflict,
-			Type:   TypeURI("conflict"),
-			Detail: detail,
-		}
 	default:
 		return GenericInternalProblem()
 	}

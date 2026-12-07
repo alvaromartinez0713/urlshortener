@@ -1,14 +1,15 @@
 # High-Level Design — URL Shortener v1
 
 Single monolith: one Go binary + PostgreSQL, with an in-memory read cache.
-Architecture: Vertical Slice Architecture + tactical DDD + hexagonal ports &
-adapters. This document is the entry point to the design; the load-bearing
+Architecture: Vertical Slice Architecture with Clean layering inside each
+slice + tactical DDD; the vocabulary history (hexagonal → Clean) is recorded
+in ADR-004. This document is the entry point to the design; the load-bearing
 *why* lives in the ADRs (`docs/decisions.md`) and the visual views in the
 diagrams below.
 
 | View | Artifact |
 | --- | --- |
-| Architecture diagram | `docs/architecture.excalidraw` (+ `architecture-preview.png`) |
+| Architecture diagram | `docs/architecture.excalidraw` (authoritative source; `architecture-preview.png` is a static export that may lag label edits) |
 | Decision records | `docs/decisions.md` (ADR-001..005) |
 
 ## 1. Purpose and scope
@@ -72,8 +73,10 @@ immutable); the entity only enforces composition invariants and obeys
 trusted rehydration from storage; the use case is pure orchestration and
 consumes interfaces declared beside it, implemented by data/ (which uses
 drivers/ clients). Cross-slice coupling is forbidden — redirect no longer
-imports shorten's model; the shared alphabet rule is pinned by an
-acceptance crosscheck test. The core never logs: it speaks in outcomes;
+imports shorten's model; the shared alphabet rule is pinned by the
+acceptance crosscheck test (`internal/tests/acceptance/crosscheck_test.go`
+derives both shape predicates black-box and sweeps the encoder through
+them). The core never logs: it speaks in outcomes;
 technology adapters own failure observability.
 
 ## 4. Data model
@@ -123,9 +126,12 @@ from `BaseURL`.
 failure is never a request failure — Get error degrades to the DB, Put error
 is ignored; the database remains the source of truth and a degraded cache
 only degrades performance. The engine itself stays deliberately modest — a
-plain map + Mutex (lazy expiry, O(1) random eviction under the cap, sizes
-clamped at construction, positive results only) — because a best-effort
-accelerator must never break redirect construction.
+plain map + Mutex (lazy expiry, sizes clamped at construction, positive
+results only) — because a best-effort accelerator must never break redirect
+construction. Eviction detail matches the engine: eviction runs only when
+a fresh key lands at the cap — one whole-map sweep of expired entries,
+then one random live entry evicted; a hot eviction costs one extra Finder
+hit.
 
 ## 7. Cross-cutting design
 
@@ -136,6 +142,15 @@ accelerator must never break redirect construction.
   sanitized incoming `X-Request-ID` is preserved separately as
   `client_request_id` — the client never chooses the internal id (spoofing
   and log injection are closed by construction).
+- **HTTP server budgets:** header/read/write/idle socket timeouts bound
+  slow-client connection hangs at the socket layer, not inside handlers;
+  SIGINT/SIGTERM trigger a graceful shutdown that drains in-flight requests
+  within a 10s deadline. These are deployment wiring (composition root),
+  promoted to config knobs only when a real deployment needs to vary them.
+- **Problem instance fallback:** the instance id is
+  `<request path>#<request id>`; when no server request id is in context
+  (diagnostics outside the request chain) a random 4-byte occurrence id
+  fills the slot, so every problem document stays individually grep-able.
 - **Centralized error handling (S13, ADR-003):** middleware chain
   Recovery → RequestID → RequestLogger → ProblemRenderer (outermost first;
   the access logger sits OUTSIDE the error middleware so its line records
@@ -187,7 +202,8 @@ the ports make the swaps surgical.
 ## 11. Decision index
 
 - **ADR-001** — stack (Go+Gin+Postgres), monolith-first, VSA + DDD +
-  hexagonal, principles over recipes, RFC 9457 errors.
+  hexagonal (vocabulary superseded by ADR-004), principles over recipes,
+  RFC 9457 errors.
 - **ADR-002** — testing pillars: entry-point testing, port-only doubles,
   behavior-only assertions, fast feedback.
 - **ADR-003** — centralized error handling (ProblemRenderer) + two-audience
