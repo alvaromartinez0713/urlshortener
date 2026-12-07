@@ -1,5 +1,5 @@
-// Package requestid owns the request-correlation identity carried in the context and injected into slog records.
-package requestid
+// Package requestctx carries request-scoped values through the context: the server correlation id, the sanitized client id, and future request-scoped additions.
+package requestctx
 
 import (
 	"context"
