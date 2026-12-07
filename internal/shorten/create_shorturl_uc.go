@@ -57,3 +57,9 @@ func (uc *UseCase) Create(ctx context.Context, longURL string) (ShortURL, error)
 	}
 	return ShortURL{}, ErrCodeGenerationExhausted
 }
+
+// Creator is the input port of the create-short-url use case. Outer rings
+// (the HTTP adapter) depend on this interface, not on the concrete UseCase.
+type Creator interface {
+	Create(ctx context.Context, rawLongURL string) (ShortURL, error)
+}

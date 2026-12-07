@@ -18,6 +18,7 @@ import (
 	"urlshortener/internal/drivers/postgres"
 
 	"urlshortener/internal/api"
+	"urlshortener/internal/api/requestctx"
 	"urlshortener/internal/config"
 
 	"urlshortener/internal/redirect"
@@ -69,7 +70,7 @@ func applyEnv(_ *slog.Logger, env config.Environment) {
 }
 
 func newLogger() *slog.Logger {
-	logger := slog.New(config.Wrap(slog.NewJSONHandler(os.Stdout, config.LogOptions())))
+	logger := slog.New(requestctx.WrapLogHandler(slog.NewJSONHandler(os.Stdout, nil)))
 	slog.SetDefault(logger)
 	return logger
 }

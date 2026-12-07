@@ -11,11 +11,11 @@ import (
 
 // Handler is the HTTP adapter of the redirect slice.
 type Handler struct {
-	uc *redirect.UseCase
+	uc redirect.Resolver
 }
 
 // NewHandler constructs the handler over its use case.
-func NewHandler(uc *redirect.UseCase) *Handler {
+func NewHandler(uc redirect.Resolver) *Handler {
 	return &Handler{uc: uc}
 }
 

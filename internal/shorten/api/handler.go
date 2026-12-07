@@ -14,12 +14,12 @@ import (
 
 // Handler is the HTTP adapter of the shorten slice.
 type Handler struct {
-	uc      *shorten.UseCase
+	uc      shorten.Creator
 	baseURL string
 }
 
 // NewHandler constructs the handler over its use case and the public base URL, trimmed of trailing slashes.
-func NewHandler(uc *shorten.UseCase, baseURL string) *Handler {
+func NewHandler(uc shorten.Creator, baseURL string) *Handler {
 	return &Handler{uc: uc, baseURL: strings.TrimRight(baseURL, "/")}
 }
 
