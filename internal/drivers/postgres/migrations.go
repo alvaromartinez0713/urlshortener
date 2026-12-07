@@ -14,8 +14,8 @@ import (
 //go:embed migrations/*.sql
 var migrationsFS embed.FS
 
-// RunMigrations applies the embedded goose migrations.
-func RunMigrations(ctx context.Context, pool *pgxpool.Pool) error {
+// runMigrations applies the embedded goose migrations over an established pool.
+func runMigrations(ctx context.Context, pool *pgxpool.Pool) error {
 	db := stdlib.OpenDBFromPool(pool)
 	defer db.Close()
 

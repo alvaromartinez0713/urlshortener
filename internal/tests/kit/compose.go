@@ -1,8 +1,8 @@
 package kit
 
 import (
-	"context"
 	"testing"
+	"time"
 
 	"github.com/gin-gonic/gin"
 
@@ -21,17 +21,14 @@ import (
 func ComposeReal(t *testing.T, databaseURL, baseURL string) *gin.Engine {
 	t.Helper()
 
-	pool, err := postgres.Connect(context.Background(), databaseURL)
+	pool, err := postgres.Connect(databaseURL, postgres.Options{
+		ConnectTimeout: 5 * time.Second,
+		MigrateTimeout: migrateBudget,
+	})
 	if err != nil {
 		t.Skipf("could not connect to test postgres: %v", err)
 	}
 	t.Cleanup(pool.Close)
-
-	mctx, cancel := context.WithTimeout(context.Background(), migrateBudget)
-	defer cancel()
-	if err := postgres.RunMigrations(mctx, pool); err != nil {
-		t.Fatalf("migrations on test postgres: %v", err)
-	}
 
 	repo := shortendata.NewPostgresRepository(pool)
 	cache := cachecfg.NewMemory(0, 0)
