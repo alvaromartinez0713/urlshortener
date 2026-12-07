@@ -11,6 +11,7 @@ routine choices stay in code comments and PR descriptions.
 | ADR-003 | Centralized error handling and structured logging | Accepted | 2026-11-04 |
 | ADR-004 | Repository layout standard v11 (Clean + Vertical Slice) | Accepted | 2026-12-03 |
 | ADR-005 | Runtime and technical design decisions | Accepted | 2026-12-04 |
+| ADR-006 | Clean Architecture ringing: input ports, log-wrapper ownership, ring map | Accepted | 2026-12-07 |
 
 ## ADR-001: Stack and architecture of the URL shortener v1
 
@@ -361,3 +362,48 @@ ADR-004.
 - A pre-goose database must be rebuilt, not patched in place.
 - Promoting a constant to an env var is a config-contract change and is
   reviewed as one.
+
+## ADR-006: Clean Architecture ringing: input ports, log-wrapper ownership, ring map
+
+Status: Accepted — 2026-12-07
+
+### Context
+
+A project-ownership review found the dependency rules already held (use
+cases depend on slice-owned output ports; pgx/gin/slog live only in
+outer rings; main.go is the sole composition root), but three
+deviations from strict Clean Architecture remained:
+
+1. HTTP handlers depended on the concrete `*shorten.UseCase` /
+   `*redirect.UseCase` structs — the input-port half of the dependency
+   inversion was missing.
+2. `internal/config` (the outermost ring, single env reader) owned the
+   request-id log wrapper, an inner-ring concern: `config` imported
+   `api/requestctx` and carried runtime behavior.
+3. The package→ring mapping existed only in reviewers' heads: Clean
+   rings are import directions, invisible in a vertically-cut tree, so
+   every audit had to re-derive them from imports.
+
+### Decision
+
+- **Input ports per slice.** `shorten.Creator` and `redirect.Resolver`
+  are defined next to their use cases; handlers depend on the
+  interfaces, completing both halves of the inversion at the crossing
+  ring.
+- **Knobs-only config.** `internal/config` reads and validates the
+  environment; the request-id log wrapper moved to
+  `api/requestctx/logwrap.go`, beside the context keys it reads. The
+  orphaned `LevelVar` (no mutator since WARN suppression was removed)
+  was dropped per YAGNI — no speculative LOG_LEVEL knob.
+- **Ring map as documentation.** hld §3 now carries the authoritative
+  package→ring table, keeping Clean Architecture explicit for future
+  audits instead of re-deriving it from imports each time.
+
+### Consequences
+
+- Both port kinds are now symmetric: tests can fake `Creator`/`Resolver`
+  exactly like `Repository`/`Finder`/`Cache`.
+- `slog` remains adapter-ring only; entities and use cases still log
+  nothing.
+- The ring map is a contract: package moves that change ring membership
+  must update the table in the same change.

@@ -42,10 +42,27 @@ Vertical Slice Architecture with Clean layering INSIDE each slice; no
 hexagonal vocabulary. The dependency rule is compile-enforced: a slice
 root importing its own api/ or data/ (or another slice) does not build.
 
+**Ring map** — Clean Architecture circles are import directions, not
+carpetas; this table is the authoritative package→ring mapping:
+
+| Ring | Packages (rule: depends only on inner rings) |
+|------|------|
+| Frameworks/Drivers (outermost) | `cmd/api/main.go` (composition root), `internal/config` (env knobs only), `internal/drivers/*`, every framework: gin, pgx, goose |
+| Interface Adapters | `internal/api` (router, middleware, presenter), `internal/shorten/api`, `internal/shorten/data`, `internal/redirect/api`, `internal/redirect/data` |
+| Use Cases | `internal/shorten`, `internal/redirect` slice roots — they own BOTH port kinds: output (`Repository`, `CodeGenerator`, `Finder`, `Cache`) and input (`Creator`, `Resolver`) interfaces; handlers/repositories implement them without being asked |
+| Entities (innermost) | `internal/shorten/valueobjects`, `internal/redirect/valueobjects`, `internal/errors` (transport-neutral taxonomy), `internal/api/requestctx` (request-scoped stdlib-only store read by the log wrapper) |
+
+The crossing-ring inversion is compile-visible: `handlers` and `data` pass
+concrete types at construction, while use cases accept only the port
+interfaces. `internal/config` stays knobs-only (single env reader, no
+behavior); the request-id log wrapper lives beside the context keys it
+reads (`api/requestctx`). No package in an inner ring imports gin, pgx,
+slog, or config.
+
 ```
 cmd/api/main.go            # composition root: config → drivers → data
 ├── internal/
-│   ├── config/            # deployment contract (single env reader) + logger factory
+│   ├── config/            # deployment contract (single env reader), knobs only
 │   ├── drivers/           # technology clients ONLY: postgres (pool+migrations), cache (memory)
 │   ├── errors/            # transport-neutral taxonomy by intention (KindOf)
 │   ├── api/               # HTTP presentation: router (ALL routes), middleware chain,
