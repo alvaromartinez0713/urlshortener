@@ -50,3 +50,9 @@ func (uc *UseCase) Resolve(ctx context.Context, code string) (Redirect, error) {
 
 // LongURL exposes the resolved target for the HTTP presentation.
 func (r Redirect) LongURL() string { return r.longURL }
+
+// Resolver is the input port of the get-redirect use case. Outer rings
+// (the HTTP adapter) depend on this interface, not on the concrete UseCase.
+type Resolver interface {
+	Resolve(ctx context.Context, code string) (Redirect, error)
+}
