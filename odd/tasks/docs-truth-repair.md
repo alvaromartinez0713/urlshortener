@@ -39,9 +39,12 @@ Numbered specs quote the user's exact strings verbatim.
 - T3 — remove unused Conflict kind + its presenter mapping (S7): commit `refactor:` — DONE 7b72b1e
 - T4 — prod level posture: restore documented access-log contract (S7): commit `fix:` — DONE fce00c9
 - T5 — hld.md truth repair (S5, S6, S7): commit `docs:` — DONE (this commit)
-- T6 — decisions.md repair (S4, S5, S7): pending
-- T7 — diagram labels against real tree (S8): pending
-- T8 — final verification sweep: pending
+- T6 — decisions.md repair (S4, S5, S7): DONE 7f74aa4
+- T7 — diagram labels against real tree (S8): DONE b9f63c9 + a47a5b4 (originalText metadata)
+- T8 — final verification sweep: DONE — dead-ref grep clean (remaining
+  mentions are explicitly historical/retired or conditional rules),
+  build+vet+gofmt clean, acceptance green, e2e green with real Postgres
+  testcontainer (60s, Docker available).
 
 ## Log
 
@@ -63,3 +66,8 @@ Numbered specs quote the user's exact strings verbatim.
 - L6: T5 detail — hld §6 eviction wording now matches the engine (sweep only
   at cap, expiry lazy, one random live entry evicted); §7 gained HTTP socket
   budgets + graceful shutdown and the problem-instance fallback.
+- L7: Completion — 7 commits on docs/truth-repair (fc504a4 test · 7b72b1e
+  refactor · fce00c9 fix · bdc5924/7f74aa4/b9f63c9/a47a5b4 docs). Full go
+  test ./... green including e2e over a real Postgres testcontainer. The
+  branch awaits user decision on push/PR (not done by default). Auditor
+  false positive L5 verified: raw-input claim was already true in code.
