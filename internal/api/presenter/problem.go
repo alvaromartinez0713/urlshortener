@@ -8,7 +8,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"urlshortener/internal/api/middleware/requestid"
+	"urlshortener/internal/api/requestctx"
 	kinds "urlshortener/internal/errors"
 )
 
@@ -67,7 +67,7 @@ func GenericInternalProblem() Problem {
 func WriteProblem(c *gin.Context, p Problem) {
 	instance := p.Instance
 	if instance == "" && c.Request != nil {
-		id, ok := requestid.FromContext(c.Request.Context())
+		id, ok := requestctx.FromContext(c.Request.Context())
 		if !ok {
 			id = instanceID()
 		}

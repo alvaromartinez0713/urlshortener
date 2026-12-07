@@ -4,7 +4,7 @@ import (
 	"context"
 	"log/slog"
 
-	"urlshortener/internal/api/middleware/requestid"
+	"urlshortener/internal/api/requestctx"
 )
 
 type wrap struct{ inner slog.Handler }
@@ -21,12 +21,12 @@ func (w wrap) Enabled(ctx context.Context, level slog.Level) bool {
 // Handle injects the request id from ctx as a request_id attribute before forwarding the record.
 func (w wrap) Handle(ctx context.Context, r slog.Record) error {
 	injected := false
-	if id, ok := requestid.FromContext(ctx); ok {
+	if id, ok := requestctx.FromContext(ctx); ok {
 		r = r.Clone()
 		r.AddAttrs(slog.String("request_id", id))
 		injected = true
 	}
-	if clientID, ok := requestid.ClientFromContext(ctx); ok {
+	if clientID, ok := requestctx.ClientFromContext(ctx); ok {
 		if !injected {
 			r = r.Clone()
 		}
