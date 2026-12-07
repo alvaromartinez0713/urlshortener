@@ -4,7 +4,6 @@ package main
 import (
 	"context"
 	"errors"
-	"fmt"
 	"log/slog"
 	"net/http"
 	"os"
@@ -47,7 +46,10 @@ func run(logger *slog.Logger) error {
 
 	applyEnv(logger, cfg.Env)
 
-	pool, err := connectDatabase(cfg.DatabaseURL)
+	pool, err := postgres.Connect(cfg.DatabaseURL, postgres.Options{
+		ConnectTimeout: cfg.ConnectTimeout,
+		MigrateTimeout: cfg.MigrateTimeout,
+	})
 	if err != nil {
 		return err
 	}
@@ -70,23 +72,6 @@ func newLogger() *slog.Logger {
 	logger := slog.New(config.Wrap(slog.NewJSONHandler(os.Stdout, config.LogOptions())))
 	slog.SetDefault(logger)
 	return logger
-}
-
-func connectDatabase(databaseURL string) (*pgxpool.Pool, error) {
-	connectCtx, cancelConnect := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancelConnect()
-	pool, err := postgres.Connect(connectCtx, databaseURL)
-	if err != nil {
-		return nil, fmt.Errorf("api: could not connect to database: %w", err)
-	}
-
-	migrateCtx, cancelMigrate := context.WithTimeout(context.Background(), 30*time.Second)
-	defer cancelMigrate()
-	if err := postgres.RunMigrations(migrateCtx, pool); err != nil {
-		pool.Close()
-		return nil, fmt.Errorf("api: could not run migrations: %w", err)
-	}
-	return pool, nil
 }
 
 func buildRouter(logger *slog.Logger, pool *pgxpool.Pool, baseURL string, cacheTTL time.Duration, cacheMaxEntries int) http.Handler {

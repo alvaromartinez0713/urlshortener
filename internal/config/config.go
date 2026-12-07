@@ -37,6 +37,12 @@ type Config struct {
 
 	// CacheMaxEntries is the cap on distinct cached codes from CACHE_MAX_ENTRIES (default 10000).
 	CacheMaxEntries int
+
+	// ConnectTimeout bounds establishing the database pool from CONNECT_TIMEOUT (default 5s).
+	ConnectTimeout time.Duration
+
+	// MigrateTimeout bounds applying the embedded database migrations from MIGRATE_TIMEOUT (default 30s).
+	MigrateTimeout time.Duration
 }
 
 // Load reads configuration from the environment, returning an error for missing or malformed values.
@@ -77,6 +83,23 @@ func Load() (Config, error) {
 	}
 	cfg.CacheTTL = ttl
 	cfg.CacheMaxEntries = maxEntries
+
+	connectTimeout, err := time.ParseDuration(envOr("CONNECT_TIMEOUT", "5s"))
+	if err != nil {
+		return Config{}, fmt.Errorf("config: CONNECT_TIMEOUT is not a valid duration: %w", err)
+	}
+	if connectTimeout <= 0 {
+		return Config{}, fmt.Errorf("config: CONNECT_TIMEOUT %q must be positive", connectTimeout)
+	}
+	migrateTimeout, err := time.ParseDuration(envOr("MIGRATE_TIMEOUT", "30s"))
+	if err != nil {
+		return Config{}, fmt.Errorf("config: MIGRATE_TIMEOUT is not a valid duration: %w", err)
+	}
+	if migrateTimeout <= 0 {
+		return Config{}, fmt.Errorf("config: MIGRATE_TIMEOUT %q must be positive", migrateTimeout)
+	}
+	cfg.ConnectTimeout = connectTimeout
+	cfg.MigrateTimeout = migrateTimeout
 
 	return cfg, nil
 }

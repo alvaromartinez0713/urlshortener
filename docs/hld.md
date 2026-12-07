@@ -163,7 +163,8 @@ hit.
 - **Logging:** `log/slog` JSON over stdout; one INFO access line per request
   (final status, latency); structured and greppable, zero extra dependencies.
 - **Configuration (S14/S23):** one `Config` struct, one env reader;
-  `DATABASE_URL` required, `PORT`/`CACHE_TTL`/`CACHE_MAX_ENTRIES` validated
+  `DATABASE_URL` required, `PORT`/`CACHE_TTL`/`CACHE_MAX_ENTRIES`/
+  `CONNECT_TIMEOUT`/`MIGRATE_TIMEOUT` validated
   at config time — garbage fails before Listen, never mid-request.
   `BASE_URL` is optional and defaults to `http://localhost:<PORT>`. A malformed
 value fails at `config.Load` — never at `Listen` — so the error stays attached
