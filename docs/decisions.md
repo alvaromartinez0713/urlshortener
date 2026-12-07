@@ -137,8 +137,20 @@ slices.
 
 - `odd/tasks/urlshortener-mvp.md` (Spec S5.5, S12; Log L10; tasks T10, T11)
 - ADR-001 (hexagonal ports and the S5.5 testing contract)
-- `internal/shorten/usecase_test.go`, `internal/redirect/usecase_test.go`
-  (fakes and behavior-only assertions in practice)
+- `internal/tests/acceptance/` (pillar tests; hand-written fakes in
+  `internal/tests/kit/` — the pre-v11 co-located usecase tests moved there,
+  as ADR-004 records)
+
+## Note added by the docs-truth-repair pass
+
+**Count-as-contract clarification.** The hand-written fakes expose call
+logs and counters; the pillar tests read them only where the count is
+itself the documented contract: the collision bound (3 sequence draws,
+then 500 — ADR-001), the impossible-code guard (zero read-path calls),
+and cache-first reads (zero Finder calls on a hit). This is the
+"no interaction counting where the count is not the contract itself"
+clause applied, not an exception to it; counters as generic interaction
+witnesses remain forbidden.
 
 ## ADR-003: Centralized error handling and structured logging
 
@@ -235,8 +247,11 @@ pre-S32 split; record S32) is the single place
   (behavior-only tests for the middleware contract)
 - `internal/api/middleware/problem_renderer.go` (the choke point; the
   pre-S32 single `middleware.go` was split into `requestid.go`,
-  `request_logger.go`, `problem_renderer.go`),
-  `internal/platform/httpx/problemerror.go` (the two-audiences wrapper)
+  `request_logger.go`, `problem_renderer.go`)
+- `internal/api/presenter/problem.go` and the transport-neutral taxonomy
+  in `internal/errors` — the two-audiences contract of this ADR as it
+  lives post-v11; the original `internal/platform/httpx/problemerror.go`
+  wrapper was retired, and ADR-004 records the migration
 
 ## ADR-004: Repository layout standard v11 (Clean + Vertical Slice)
 
@@ -323,7 +338,10 @@ ADR-004.
   reader already rejects bad knobs, and a best-effort accelerator must never
   be able to break redirect construction. Expiry is lazy — no background
   sweeper. Eviction under the cap is random: O(1) with no per-entry
-  metadata, and a hot eviction costs one extra Finder hit. Only positive
+  metadata, and a hot eviction costs one extra Finder hit; the eviction
+  candidate is reached via one whole-map sweep of expired entries that
+  runs only when a fresh key lands at the cap (wording aligned with
+  hld §6 during the docs-truth-repair pass). Only positive
   results are cached; negative caching stays out of scope.
 - **Postgres runtime posture.** `statement_timeout` is set as a server-side
   runtime parameter on every connection (10s, far above any legitimate
