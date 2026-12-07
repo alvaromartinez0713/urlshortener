@@ -34,19 +34,14 @@ Numbered specs quote the user's exact strings verbatim.
 
 ## Tasks
 
-- T1 — repo infrastructure (branch docs/truth-repair, this doc, todo): no commit
-- T2 — alphabet crosscheck acceptance test (S3): commit `test:`
-- T3 — remove unused Conflict kind + its presenter mapping (S7): commit `refactor:`
-- T4 — prod level posture: restore documented access-log contract or document
-  current behavior deliberately (S7): commit `fix:`/`docs:`
-- T5 — hld.md truth repair: intro vocabulary, crosscheck sentence, raw-input
-  claim, eviction honesty, server budgets + occurrence id note (S5, S6, S7):
-  commit `docs:`
-- T6 — decisions.md repair: ADR-002 dead file refs, ADR-003 httpx refs, ADR-002
-  sanctioned lookup-count exception, ADR-005 additions (S4, S5, S7): commit `docs:`
-- T7 — diagram labels against real tree (S8): commit `docs:`
-- T8 — final verification sweep: dead-reference grep clean, build + vet +
-  acceptance suite green, e2e status reported honestly (all): no commit
+- T1 — repo infrastructure (branch docs/truth-repair, this doc, todo): no commit — DONE (fc504a4 infra as side effect of T2)
+- T2 — alphabet crosscheck acceptance test (S3): commit `test:` — DONE fc504a4 (mutation-verified)
+- T3 — remove unused Conflict kind + its presenter mapping (S7): commit `refactor:` — DONE 7b72b1e
+- T4 — prod level posture: restore documented access-log contract (S7): commit `fix:` — DONE fce00c9
+- T5 — hld.md truth repair (S5, S6, S7): commit `docs:` — DONE (this commit)
+- T6 — decisions.md repair (S4, S5, S7): pending
+- T7 — diagram labels against real tree (S8): pending
+- T8 — final verification sweep: pending
 
 ## Log
 
@@ -57,3 +52,14 @@ Numbered specs quote the user's exact strings verbatim.
 - L3: ADRs are historical records: their "hexagonal" wording stays; hld.md and
   decision index carry the current vocabulary (decided with user's correction:
   "es clean architecture mas vertical slice").
+- L4: T4 decision detail — the documented access-log contract (hld §7 +
+  ADR-003 make the per-request INFO line load-bearing) wins over the
+  undocumented prod WARN call; SetWarnLevel removed as dead code. No new
+  LOG_LEVEL knob: ADR-005 promotes extras only on real deployment need.
+- L5: Auditor false positive recorded: the "raw input echoed in 422" claim is
+  false. KindOf returns the Kinded error itself, so Problem detail is the
+  fixed schema text; the wrapped error quoting raw input travels only to
+  logs. TestInvalidURLInputs pins this. hld §5 promised sentence stays.
+- L6: T5 detail — hld §6 eviction wording now matches the engine (sweep only
+  at cap, expiry lazy, one random live entry evicted); §7 gained HTTP socket
+  budgets + graceful shutdown and the problem-instance fallback.
