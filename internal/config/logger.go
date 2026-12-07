@@ -49,8 +49,3 @@ var logLevel = new(slog.LevelVar)
 func LogOptions() *slog.HandlerOptions {
 	return &slog.HandlerOptions{Level: logLevel}
 }
-
-// SetWarnLevel lowers the process logger to WARN.
-func SetWarnLevel() {
-	logLevel.Set(slog.LevelWarn)
-}
