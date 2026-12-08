@@ -8,7 +8,6 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
-	"github.com/prometheus/client_golang/prometheus/promhttp"
 
 	"urlshortener/internal/api/presenter"
 
@@ -18,9 +17,10 @@ import (
 )
 
 // NewRouter builds the Gin engine with the middleware stack, the health endpoint, and problem responses for unknown routes.
-func NewRouter(logger *slog.Logger) *gin.Engine {
+// The request observer is injected by the composition root; nil disables latency metrics.
+func NewRouter(logger *slog.Logger, observer middleware.RequestObserver) *gin.Engine {
 	router := gin.New()
-	router.Use(gin.Recovery(), middleware.RequestID(), middleware.RequestLogger(logger), middleware.Metrics(), middleware.ProblemRenderer(logger))
+	router.Use(gin.Recovery(), middleware.RequestID(), middleware.RequestLogger(logger), middleware.Metrics(observer), middleware.ProblemRenderer(logger))
 
 	router.GET("/healthz", handleHealthz)
 
@@ -48,9 +48,10 @@ func MountReadiness(router *gin.Engine, pinger Pinger) {
 	})
 }
 
-// MountMetrics registers GET /metrics serving the Prometheus registry.
-func MountMetrics(router *gin.Engine) {
-	router.GET("/metrics", gin.WrapH(promhttp.Handler()))
+// MountMetrics registers GET /metrics over the metrics handler the composition
+// root injects, so this adapter never imports a metrics library.
+func MountMetrics(router *gin.Engine, handler http.Handler) {
+	router.GET("/metrics", gin.WrapH(handler))
 }
 
 // MountShorten registers the slice's POST /shorten route behind the auth and
