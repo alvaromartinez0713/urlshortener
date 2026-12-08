@@ -20,6 +20,7 @@ import (
 	"urlshortener/internal/api"
 	"urlshortener/internal/api/requestctx"
 	"urlshortener/internal/config"
+	"urlshortener/internal/observability"
 
 	"urlshortener/internal/redirect"
 	redirectapi "urlshortener/internal/redirect/api"
@@ -80,9 +81,12 @@ func buildRouter(logger *slog.Logger, pool *pgxpool.Pool, baseURL string, cacheT
 	cacheAdapter := cachecfg.NewMemory(cacheTTL, cacheMaxEntries)
 	shortenUseCase := shorten.NewUseCase(shortenRepo, shortenRepo)
 	redirectRepo := redirectdata.NewPostgresFinder(pool)
-	redirectUseCase := redirect.NewUseCase(redirectRepo, cacheAdapter)
+	redirectUseCase := redirect.NewUseCase(redirectRepo, cacheAdapter).
+		WithMeter(observability.RedirectMeter{})
 
 	router := api.NewRouter(logger)
+	api.MountReadiness(router, pool)
+	api.MountMetrics(router)
 	api.MountShorten(router, shortenapi.NewHandler(shortenUseCase, baseURL))
 	api.MountRedirect(router, redirectapi.NewHandler(redirectUseCase))
 	return router
