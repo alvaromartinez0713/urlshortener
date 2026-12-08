@@ -23,3 +23,8 @@ CREATE UNIQUE INDEX urls_long_url_value_key ON urls (long_url_canonical);
 -- For operators only: RunMigrations never runs downs.
 DROP INDEX urls_long_url_value_key;
 ALTER TABLE urls DROP COLUMN long_url_canonical;
+
+-- +goose Up
+-- S6: link lifecycle. expires_at bounds the link lifetime (NULL = never);
+-- the redirect read path filters expired links before serving (410 Gone).
+ALTER TABLE urls ADD COLUMN expires_at TIMESTAMPTZ NULL;

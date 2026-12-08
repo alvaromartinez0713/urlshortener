@@ -3,6 +3,7 @@ package shorten
 import (
 	"context"
 	"errors"
+	"time"
 
 	kinds "urlshortener/internal/errors"
 	"urlshortener/internal/shorten/valueobjects"
@@ -51,9 +52,15 @@ type CreatedShortURL struct {
 	Created bool
 }
 
+// CreateOptions carries the optional creation settings.
+type CreateOptions struct {
+	// ExpiresAt bounds the link lifetime (nil = never expires); must be in the future when set.
+	ExpiresAt *time.Time
+}
+
 // Create validates, deduplicates and persists a new short URL, retrying code collisions with a fresh sequence up to the attempt bound.
 // An already-stored target returns its existing mapping without touching the generator (Created=false).
-func (uc *UseCase) Create(ctx context.Context, longURL string) (CreatedShortURL, error) {
+func (uc *UseCase) Create(ctx context.Context, longURL string, opts CreateOptions) (CreatedShortURL, error) {
 	target, err := valueobjects.NewLongURL(longURL)
 	if err != nil {
 		return CreatedShortURL{}, err
@@ -70,7 +77,7 @@ func (uc *UseCase) Create(ctx context.Context, longURL string) (CreatedShortURL,
 	}
 
 	for attempt := 0; attempt < maxCodeAttempts; attempt++ {
-		su, err := NewShortURL(ctx, longURL, uc.gen)
+		su, err := NewShortURL(ctx, longURL, uc.gen, opts.ExpiresAt)
 		if err != nil {
 			return CreatedShortURL{}, err
 		}
@@ -100,5 +107,5 @@ func (uc *UseCase) Create(ctx context.Context, longURL string) (CreatedShortURL,
 // Creator is the input port of the create-short-url use case. Outer rings
 // (the HTTP adapter) depend on this interface, not on the concrete UseCase.
 type Creator interface {
-	Create(ctx context.Context, rawLongURL string) (CreatedShortURL, error)
+	Create(ctx context.Context, rawLongURL string, opts CreateOptions) (CreatedShortURL, error)
 }

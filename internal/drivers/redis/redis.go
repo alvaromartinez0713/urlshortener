@@ -53,21 +53,21 @@ func New(ctx context.Context, addr, password string, ttl time.Duration, maxEntri
 	return &Cache{client: client, ttl: ttl}, nil
 }
 
-// Get returns the target stored under code (found=false for unknown codes and for Redis errors, which the use case treats as cache misses).
-func (c *Cache) Get(ctx context.Context, code string) (string, bool, error) {
+// Get returns the lookup stored under code (found=false for unknown codes and for Redis errors, which the use case treats as cache misses).
+func (c *Cache) Get(ctx context.Context, code string) (redirect.Lookup, bool, error) {
 	value, err := c.client.Get(ctx, keyPrefix+code).Result()
 	if err == redis.Nil {
-		return "", false, nil
+		return redirect.Lookup{}, false, nil
 	}
 	if err != nil {
-		return "", false, fmt.Errorf("redisdriver: get: %w", err)
+		return redirect.Lookup{}, false, fmt.Errorf("redisdriver: get: %w", err)
 	}
-	return value, true, nil
+	return redirect.Lookup{LongURL: value}, true, nil
 }
 
-// Put stores the target under code until the TTL expires.
-func (c *Cache) Put(ctx context.Context, code, longURL string) error {
-	if err := c.client.Set(ctx, keyPrefix+code, longURL, c.ttl).Err(); err != nil {
+// Put stores the lookup's target under code until the TTL expires.
+func (c *Cache) Put(ctx context.Context, code string, lookup redirect.Lookup) error {
+	if err := c.client.Set(ctx, keyPrefix+code, lookup.LongURL, c.ttl).Err(); err != nil {
 		return fmt.Errorf("redisdriver: put: %w", err)
 	}
 	return nil

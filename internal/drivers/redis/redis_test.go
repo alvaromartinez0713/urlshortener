@@ -8,6 +8,8 @@ import (
 	"time"
 
 	"github.com/alicebob/miniredis/v2"
+
+	"urlshortener/internal/redirect"
 )
 
 // newTestCache builds a Cache over a miniredis server, plus the server handle.
@@ -26,15 +28,16 @@ func TestGetPutRoundTrip(t *testing.T) {
 	c, _ := newTestCache(t)
 	ctx := context.Background()
 
-	if err := c.Put(ctx, "abc", "https://example.com/t"); err != nil {
+	if err := c.Put(ctx, "abc", redirect.Lookup{LongURL: "https://example.com/t"}); err != nil {
 		t.Fatalf("Put: %v", err)
 	}
 	value, found, err := c.Get(ctx, "abc")
+	_ = value // Lookup struct now; assert LongURL below
 	if err != nil {
 		t.Fatalf("Get: %v", err)
 	}
-	if !found || value != "https://example.com/t" {
-		t.Fatalf("Get = (%q, %v), want stored target", value, found)
+	if !found || value.LongURL != "https://example.com/t" {
+		t.Fatalf("Get = (%v, %v), want stored target", value, found)
 	}
 }
 
@@ -51,7 +54,7 @@ func TestGetUnknownCode(t *testing.T) {
 // other services sharing the Redis instance cannot collide with a raw code.
 func TestKeysNamespacedDotCode(t *testing.T) {
 	c, srv := newTestCache(t)
-	if err := c.Put(context.Background(), "abc", "https://example.com/t"); err != nil {
+	if err := c.Put(context.Background(), "abc", redirect.Lookup{LongURL: "https://example.com/t"}); err != nil {
 		t.Fatal(err)
 	}
 	if val, err := srv.Get("urlshortener:redirect:abc"); err != nil || val == "" {
@@ -63,7 +66,7 @@ func TestKeysNamespacedDotCode(t *testing.T) {
 func TestPutRespectsTTL(t *testing.T) {
 	c, srv := newTestCache(t)
 	ctx := context.Background()
-	if err := c.Put(ctx, "abc", "https://example.com/t"); err != nil {
+	if err := c.Put(ctx, "abc", redirect.Lookup{LongURL: "https://example.com/t"}); err != nil {
 		t.Fatal(err)
 	}
 	if _, found, _ := c.Get(ctx, "abc"); !found {

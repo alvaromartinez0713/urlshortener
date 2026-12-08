@@ -22,17 +22,17 @@ func NewPostgresFinder(pool *pgxpool.Pool) *PostgresFinder {
 	return &PostgresFinder{pool: pool}
 }
 
-// Resolve looks up the stored target for code, mapping pgx.ErrNoRows to redirect.NotFound.
-func (f *PostgresFinder) Resolve(ctx context.Context, code string) (string, error) {
-	var target string
+// Resolve looks up the stored target and link expiry for code, mapping pgx.ErrNoRows to redirect.NotFound.
+func (f *PostgresFinder) Resolve(ctx context.Context, code string) (redirect.Lookup, error) {
+	var lookup redirect.Lookup
 	err := f.pool.QueryRow(ctx,
-		`SELECT long_url FROM urls WHERE code = $1`, code,
-	).Scan(&target)
+		`SELECT long_url, expires_at FROM urls WHERE code = $1`, code,
+	).Scan(&lookup.LongURL, &lookup.ExpiresAt)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return "", redirect.NotFound
+		return redirect.Lookup{}, redirect.NotFound
 	}
 	if err != nil {
-		return "", fmt.Errorf("redirect: find target: %w", err)
+		return redirect.Lookup{}, fmt.Errorf("redirect: find target: %w", err)
 	}
-	return target, nil
+	return lookup, nil
 }

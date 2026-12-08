@@ -57,4 +57,5 @@ var _ shortenCodeGenerator = (*RandomGenerator)(nil)
 type shortenCodeGenerator interface {
 	NextCode(ctx context.Context) (string, error)
 }
+
 var errLengthOutsideBounds = errors.New("codegen: requested length outside 1..10")

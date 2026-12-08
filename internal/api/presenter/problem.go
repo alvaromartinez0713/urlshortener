@@ -107,6 +107,12 @@ func ProblemFor(kind kinds.Kind, classified error) Problem {
 			Type:   TypeURI("not-found"),
 			Detail: detail,
 		}
+	case kinds.Gone:
+		return Problem{
+			Status: http.StatusGone,
+			Type:   TypeURI("link-expired"),
+			Detail: detail,
+		}
 	default:
 		return GenericInternalProblem()
 	}

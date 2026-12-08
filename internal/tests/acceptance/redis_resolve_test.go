@@ -22,7 +22,7 @@ func TestResolveServesFromRedis(t *testing.T) {
 	}
 
 	redirectUC := redirect.NewUseCase(&kit.RecordingFinder{}, rc)
-	if err := rc.Put(context.Background(), "abc", "https://example.com/t"); err != nil {
+	if err := rc.Put(context.Background(), "abc", redirect.Lookup{LongURL: "https://example.com/t"}); err != nil {
 		t.Fatalf("Put: %v", err)
 	}
 

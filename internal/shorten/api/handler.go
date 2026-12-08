@@ -32,7 +32,7 @@ func (h *Handler) Create(c *gin.Context) {
 		return
 	}
 
-	su, err := h.uc.Create(c.Request.Context(), req.URL)
+	su, err := h.uc.Create(c.Request.Context(), req.URL, shorten.CreateOptions{ExpiresAt: req.ExpiresAt})
 	if err != nil {
 		_ = c.Error(err)
 		return
@@ -43,7 +43,8 @@ func (h *Handler) Create(c *gin.Context) {
 		status = http.StatusOK
 	}
 	c.JSON(status, dto.CreateResponse{
-		Code:     su.Code(),
-		ShortURL: h.baseURL + "/" + su.Code(),
+		Code:      su.Code(),
+		ShortURL:  h.baseURL + "/" + su.Code(),
+		ExpiresAt: su.ExpiresAt(),
 	})
 }

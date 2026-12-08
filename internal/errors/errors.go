@@ -13,6 +13,8 @@ const (
 	Validation
 	// NotFound is the kind for a lookup whose subject matched nothing.
 	NotFound
+	// Gone is the kind for a subject that existed but is no longer available.
+	Gone
 )
 
 // Kinded lets an error declare its transport-neutral intention.

@@ -19,10 +19,10 @@ func TestGeneratedCodesAreRandomBase62(t *testing.T) {
 	gen := &kit.FakeCodeGenerator{Codes: []string{"xK7f2qP", "9mQwR1z"}}
 	uc := shorten.NewUseCase(repo, gen)
 
-	if _, err := uc.Create(context.Background(), "https://example.com/one"); err != nil {
+	if _, err := uc.Create(context.Background(), "https://example.com/one", shorten.CreateOptions{}); err != nil {
 		t.Fatalf("Create 1: %v", err)
 	}
-	if _, err := uc.Create(context.Background(), "https://example.com/two"); err != nil {
+	if _, err := uc.Create(context.Background(), "https://example.com/two", shorten.CreateOptions{}); err != nil {
 		t.Fatalf("Create 2: %v", err)
 	}
 
@@ -41,7 +41,7 @@ func TestRandomRetryBounds(t *testing.T) {
 		repo := &kit.FakeRepository{SaveErrs: []error{shorten.ErrCodeCollision}}
 		gen := &kit.FakeCodeGenerator{Codes: []string{"AAAAAAA", "BBBBBBB"}}
 		uc := shorten.NewUseCase(repo, gen)
-		out, err := uc.Create(context.Background(), "https://example.com/x")
+		out, err := uc.Create(context.Background(), "https://example.com/x", shorten.CreateOptions{})
 		if err != nil {
 			t.Fatalf("Create: %v", err)
 		}
@@ -55,7 +55,7 @@ func TestRandomRetryBounds(t *testing.T) {
 		}}
 		gen := &kit.FakeCodeGenerator{Codes: []string{"AAAAAAA", "BBBBBBB", "CCCCCCC"}}
 		uc := shorten.NewUseCase(repo, gen)
-		if _, err := uc.Create(context.Background(), "https://example.com/x"); !errors.Is(err, shorten.ErrCodeGenerationExhausted) {
+		if _, err := uc.Create(context.Background(), "https://example.com/x", shorten.CreateOptions{}); !errors.Is(err, shorten.ErrCodeGenerationExhausted) {
 			t.Fatalf("err = %v, want ErrCodeGenerationExhausted", err)
 		}
 	})

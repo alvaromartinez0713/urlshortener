@@ -46,31 +46,31 @@ func NewMemory(ttl time.Duration, maxEntries int) *Memory {
 	}
 }
 
-// Get returns the target stored under code, reporting found=false for an unknown or expired code.
-func (m *Memory) Get(ctx context.Context, code string) (string, bool, error) {
+// Get returns the lookup stored under code, reporting found=false for an unknown or expired code.
+func (m *Memory) Get(ctx context.Context, code string) (redirect.Lookup, bool, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 
 	e, ok := m.entries[code]
 	if !ok {
-		return "", false, nil
+		return redirect.Lookup{}, false, nil
 	}
 	if time.Now().After(e.expiresAt) {
 		delete(m.entries, code)
-		return "", false, nil
+		return redirect.Lookup{}, false, nil
 	}
-	return e.longURL, true, nil
+	return redirect.Lookup{LongURL: e.longURL}, true, nil
 }
 
-// Put stores the target under code until its TTL expires, sweeping expired and then one random live entry when full.
-func (m *Memory) Put(ctx context.Context, code string, longURL string) error {
+// Put stores the lookup's target under code until its TTL expires, sweeping expired and then one random live entry when full.
+func (m *Memory) Put(ctx context.Context, code string, lookup redirect.Lookup) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 
 	if _, exists := m.entries[code]; !exists && len(m.entries) >= m.max {
 		m.makeRoomLocked()
 	}
-	m.entries[code] = entry{longURL: longURL, expiresAt: time.Now().Add(m.ttl)}
+	m.entries[code] = entry{longURL: lookup.LongURL, expiresAt: time.Now().Add(m.ttl)}
 	return nil
 }
 
