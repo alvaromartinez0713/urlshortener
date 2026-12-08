@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
+	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -156,4 +158,30 @@ func TestCachePutCarriesExpiry(t *testing.T) {
 
 func presenterType(slug string) string {
 	return "https://alvaromartinez0713.github.io/urlshortener/problems/" + slug
+}
+
+// postJSONWithHeader posts a JSON body with one Authorization header value.
+func postJSONWithHeader(t *testing.T, srv *httptest.Server, body, authorization string) (*http.Response, map[string]any) {
+	t.Helper()
+	req, err := http.NewRequest(http.MethodPost, srv.URL+"/shorten", strings.NewReader(body))
+	if err != nil {
+		t.Fatalf("new request: %v", err)
+	}
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Authorization", authorization)
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatalf("POST /shorten: %v", err)
+	}
+	defer resp.Body.Close()
+	b, _ := io.ReadAll(resp.Body)
+	var m map[string]any
+	_ = json.Unmarshal(b, &m)
+	return resp, m
+}
+
+// noFollowGet issues a GET that stops at the first response.
+func noFollowGet(t *testing.T, url string) (*http.Response, error) {
+	t.Helper()
+	return (&http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}).Get(url)
 }

@@ -15,6 +15,10 @@ const (
 	NotFound
 	// Gone is the kind for a subject that existed but is no longer available.
 	Gone
+	// Unauthorized is the kind for requests missing valid credentials.
+	Unauthorized
+	// RateLimited is the kind for requests exceeding their quota.
+	RateLimited
 )
 
 // Kinded lets an error declare its transport-neutral intention.

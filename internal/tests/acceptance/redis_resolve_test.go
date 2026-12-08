@@ -7,8 +7,8 @@ import (
 
 	"github.com/alicebob/miniredis/v2"
 
-	"urlshortener/internal/redirect"
 	redisdriver "urlshortener/internal/drivers/redis"
+	"urlshortener/internal/redirect"
 	kit "urlshortener/internal/tests/kit"
 )
 

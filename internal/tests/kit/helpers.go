@@ -9,6 +9,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"urlshortener/internal/api"
+	"urlshortener/internal/api/middleware"
 	"urlshortener/internal/errors"
 	"urlshortener/internal/redirect"
 	redirectapi "urlshortener/internal/redirect/api"
@@ -19,12 +20,18 @@ import (
 
 // Compose wires the full HTTP stack over arbitrary persistence implementations.
 func Compose(t *testing.T, repo shorten.Repository, gen shorten.CodeGenerator, finder redirect.Finder, cache redirect.Cache, baseURL string) *gin.Engine {
+	return ComposeSecured(t, repo, gen, finder, cache, baseURL, nil, 0)
+}
+
+// ComposeSecured wires the stack with the S7 guards: a bearer allowlist and a per-key RPM quota.
+func ComposeSecured(t *testing.T, repo shorten.Repository, gen shorten.CodeGenerator, finder redirect.Finder, cache redirect.Cache, baseURL string, apiKeys []string, rpm int) *gin.Engine {
 	t.Helper()
 
 	shortenUC := shorten.NewUseCase(repo, gen)
 	redirectUC := redirect.NewUseCase(finder, cache)
 	router := api.NewRouter(nil)
-	api.MountShorten(router, shortenapi.NewHandler(shortenUC, baseURL))
+	api.MountShorten(router, shortenapi.NewHandler(shortenUC, baseURL),
+		middleware.BearerAuth(apiKeys), middleware.RateLimit(rpm))
 	api.MountRedirect(router, redirectapi.NewHandler(redirectUC))
 	return router
 }

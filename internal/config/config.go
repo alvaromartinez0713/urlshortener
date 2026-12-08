@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"strconv"
+	"strings"
 	"time"
 )
 
@@ -49,6 +50,12 @@ type Config struct {
 
 	// RedisPassword is the optional Redis AUTH password from REDIS_PASSWORD.
 	RedisPassword string
+
+	// APIKeys are the accepted bearer keys from API_KEYS (comma-separated); empty disables the guard.
+	APIKeys []string
+
+	// RateLimitRPM is the per-key quota for POST /shorten from RATE_LIMIT_RPM (0 = unlimited).
+	RateLimitRPM int
 }
 
 // Load reads configuration from the environment, returning an error for missing or malformed values.
@@ -110,7 +117,32 @@ func Load() (Config, error) {
 	cfg.RedisAddr = os.Getenv("REDIS_ADDR")
 	cfg.RedisPassword = os.Getenv("REDIS_PASSWORD")
 
+	cfg.APIKeys = parseKeys(os.Getenv("API_KEYS"))
+	rpm, err := strconv.Atoi(envOr("RATE_LIMIT_RPM", "0"))
+	if err != nil {
+		return Config{}, fmt.Errorf("config: RATE_LIMIT_RPM is not a number")
+	}
+	if rpm < 0 {
+		return Config{}, fmt.Errorf("config: RATE_LIMIT_RPM %d must not be negative", rpm)
+	}
+	cfg.RateLimitRPM = rpm
+
 	return cfg, nil
+}
+
+// parseKeys splits a comma-separated allowlist, dropping empty entries.
+func parseKeys(raw string) []string {
+	if raw == "" {
+		return nil
+	}
+	parts := strings.Split(raw, ",")
+	keys := make([]string, 0, len(parts))
+	for _, p := range parts {
+		if k := strings.TrimSpace(p); k != "" {
+			keys = append(keys, k)
+		}
+	}
+	return keys
 }
 
 func validatePort(port string) error {

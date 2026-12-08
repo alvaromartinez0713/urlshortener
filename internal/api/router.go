@@ -53,9 +53,11 @@ func MountMetrics(router *gin.Engine) {
 	router.GET("/metrics", gin.WrapH(promhttp.Handler()))
 }
 
-// MountShorten registers the slice's POST /shorten route.
-func MountShorten(router *gin.Engine, h *shortenapi.Handler) {
-	router.POST("/shorten", h.Create)
+// MountShorten registers the slice's POST /shorten route behind the auth and
+// rate-limit guards (S7).
+func MountShorten(router *gin.Engine, h *shortenapi.Handler, auth gin.HandlerFunc, limiter gin.HandlerFunc) {
+	guarded := router.Group("/", auth, limiter)
+	guarded.POST("/shorten", h.Create)
 }
 
 // MountRedirect registers GET /:code.

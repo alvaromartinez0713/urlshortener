@@ -19,6 +19,7 @@ import (
 	redisdriver "urlshortener/internal/drivers/redis"
 
 	"urlshortener/internal/api"
+	"urlshortener/internal/api/middleware"
 	"urlshortener/internal/api/requestctx"
 	"urlshortener/internal/config"
 	"urlshortener/internal/drivers/codegen"
@@ -104,7 +105,8 @@ func buildRouter(logger *slog.Logger, pool *pgxpool.Pool, cfg config.Config) (ht
 	router := api.NewRouter(logger)
 	api.MountReadiness(router, pool)
 	api.MountMetrics(router)
-	api.MountShorten(router, shortenapi.NewHandler(shortenUseCase, cfg.BaseURL))
+	api.MountShorten(router, shortenapi.NewHandler(shortenUseCase, cfg.BaseURL),
+		middleware.BearerAuth(cfg.APIKeys), middleware.RateLimit(cfg.RateLimitRPM))
 	api.MountRedirect(router, redirectapi.NewHandler(redirectUseCase))
 	return router,
 		nil
