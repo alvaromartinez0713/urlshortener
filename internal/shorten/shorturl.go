@@ -1,6 +1,7 @@
 package shorten
 
 import (
+	"context"
 	"errors"
 
 	kinds "urlshortener/internal/errors"
@@ -13,22 +14,23 @@ type ShortURL struct {
 	code   valueobjects.Code
 }
 
-// NewShortURL validates the long URL and builds a ShortURL with a code derived from gen's next sequence.
-func NewShortURL(rawLongURL string, gen CodeGenerator) (ShortURL, error) {
+// NewShortURL validates the long URL and builds a ShortURL with the code drawn from gen (random base62, S4).
+func NewShortURL(ctx context.Context, rawLongURL string, gen CodeGenerator) (ShortURL, error) {
 	target, err := valueobjects.NewLongURL(rawLongURL)
 	if err != nil {
 		return ShortURL{}, err
 	}
 
-	sequence, err := gen.NextSequence()
+	code, err := gen.NextCode(ctx)
 	if err != nil {
 		return ShortURL{}, errors.Join(
 			kinds.Declare(kinds.Internal, "code generation failed"), err)
 	}
 
+	encoded := valueobjects.NewCodeFromSequenceOutput(code)
 	return ShortURL{
 		target: target,
-		code:   valueobjects.NewCodeFromSequenceOutput(valueobjects.Base62Encode(sequence)),
+		code:   encoded,
 	}, nil
 }
 

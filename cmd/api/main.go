@@ -21,6 +21,7 @@ import (
 	"urlshortener/internal/api"
 	"urlshortener/internal/api/requestctx"
 	"urlshortener/internal/config"
+	"urlshortener/internal/drivers/codegen"
 	"urlshortener/internal/observability"
 
 	"urlshortener/internal/redirect"
@@ -31,6 +32,11 @@ import (
 	shortenapi "urlshortener/internal/shorten/api"
 	shortendata "urlshortener/internal/shorten/data"
 )
+
+// defaultCodeLength is the production short-code length (7 base62 chars ≈
+// 3.5e12 possibilities); at ~1000 writes/s a birthday collision arrives about
+// every 8 days and costs one bounded retry.
+const defaultCodeLength = 7
 
 func main() {
 	logger := newLogger()
@@ -82,7 +88,11 @@ func newLogger() *slog.Logger {
 
 func buildRouter(logger *slog.Logger, pool *pgxpool.Pool, cfg config.Config) (http.Handler, error) {
 	shortenRepo := shortendata.NewPostgresRepository(pool)
-	shortenUseCase := shorten.NewUseCase(shortenRepo, shortenRepo)
+	gen, err := codegen.NewRandomCodeGenerator(defaultCodeLength)
+	if err != nil {
+		return nil, err
+	}
+	shortenUseCase := shorten.NewUseCase(shortenRepo, gen)
 	redirectRepo := redirectdata.NewPostgresFinder(pool)
 	cacheAdapter, err := newCacheEngine(context.Background(), cfg, cfg.CacheTTL, cfg.CacheMaxEntries)
 	if err != nil {

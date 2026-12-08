@@ -66,19 +66,19 @@ func (f *FakeRepository) FindExisting(_ context.Context, canonicalTarget string)
 	return shorten.ShortURL{}, false, nil
 }
 
-// FakeCodeGenerator hands out canned sequence values.
+// FakeCodeGenerator hands out canned random codes.
 type FakeCodeGenerator struct {
-	Seqs  []uint64
+	Codes []string
 	calls int
 }
 
-func (f *FakeCodeGenerator) NextSequence() (uint64, error) {
+func (f *FakeCodeGenerator) NextCode(_ context.Context) (string, error) {
 	defer func() { f.calls++ }()
-	if f.calls >= len(f.Seqs) {
-		return 0, errors.Declare(errors.Internal, "sequence exhausted in test")
+	if f.calls >= len(f.Codes) {
+		return "", errors.Declare(errors.Internal, "random codes exhausted in test")
 	}
-	return f.Seqs[f.calls], nil
+	return f.Codes[f.calls], nil
 }
 
-// CallsSeen is the exported count of NextSequence invocations.
+// CallsSeen is the exported count of NextCode invocations.
 func (f *FakeCodeGenerator) CallsSeen() int { return f.calls }

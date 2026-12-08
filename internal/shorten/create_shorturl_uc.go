@@ -19,9 +19,11 @@ type Repository interface {
 	FindExisting(ctx context.Context, canonicalTarget string) (ShortURL, bool, error)
 }
 
-// CodeGenerator supplies the next sequence value from which a code is built.
+// CodeGenerator supplies the next short code, drawn randomly (S4): an opaque
+// fixed-length base62 string the use case stores as-is. Implementations live
+// in outer rings (crypto/rand driver, test fakes).
 type CodeGenerator interface {
-	NextSequence() (uint64, error)
+	NextCode(ctx context.Context) (string, error)
 }
 
 // ErrCodeCollision reports that the code's unique index rejected a save.
@@ -68,7 +70,7 @@ func (uc *UseCase) Create(ctx context.Context, longURL string) (CreatedShortURL,
 	}
 
 	for attempt := 0; attempt < maxCodeAttempts; attempt++ {
-		su, err := NewShortURL(longURL, uc.gen)
+		su, err := NewShortURL(ctx, longURL, uc.gen)
 		if err != nil {
 			return CreatedShortURL{}, err
 		}

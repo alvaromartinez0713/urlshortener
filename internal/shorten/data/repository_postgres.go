@@ -5,7 +5,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -79,18 +78,6 @@ func scanShortURL(row rowScanner) (shorten.ShortURL, error) {
 		return shorten.ShortURL{}, err
 	}
 	return shorten.NewShortURLFromRepository(code, longURL)
-}
-
-// NextSequence reads the urls_id identity sequence under its own short deadline.
-func (r *PostgresRepository) NextSequence() (uint64, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
-	defer cancel()
-	var seq uint64
-	err := r.pool.QueryRow(ctx, `SELECT nextval('urls_id_seq')`).Scan(&seq)
-	if err != nil {
-		return 0, fmt.Errorf("shorten: next sequence: %w", err)
-	}
-	return seq, nil
 }
 
 type urlRow struct {
