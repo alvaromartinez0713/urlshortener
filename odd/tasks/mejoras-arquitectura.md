@@ -24,7 +24,7 @@ Aprobación del usuario: "que le mejorarias... implementar todas en orden" — l
 | T4 | S4 | inline | hecho (commit feat(shorten): random base62)
 | T5 | S5 (solo si S6 va inline local) | inline | retirada: delegada en Redis (S3)
 | T6 | S6 | inline | hecho (commit feat(redirect): lifecycle)
-| T7 | S7 | inline | pendiente
+| T7 | S7 | inline | hecho (commit feat(api): auth + rate limit)
 
 Orden real: T1 (observabilidad, esfuerzo 1) → T2 (dedupe, 1) → T3/T5 (cache, 2) → T4 (códigos, 3) → T6 (ciclo de vida, 2) → T7 (auth, 3).
 
