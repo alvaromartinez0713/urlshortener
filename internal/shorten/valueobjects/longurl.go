@@ -55,5 +55,22 @@ func NewLongURL(raw string) (LongURL, error) {
 // String returns the validated URL text.
 func (l LongURL) String() string { return l.value }
 
+// Canonical returns a normalized form of the URL for dedup: scheme and host in
+// lowercase and no trailing slash when the path is exactly "/". Distinguishing
+// paths (e.g. "/a/" against "/a") are NOT folded: a trailing slash there is
+// semantically distinct. Callers run it on already-validated values.
+func (l LongURL) Canonical() string {
+	parsed, err := url.Parse(l.value)
+	if err != nil {
+		return l.value
+	}
+	parsed.Scheme = strings.ToLower(parsed.Scheme)
+	parsed.Host = strings.ToLower(parsed.Host)
+	if parsed.Path == "/" {
+		parsed.Path = ""
+	}
+	return parsed.String()
+}
+
 // NewLongURLStored builds the value object from stored data without re-running the rules.
 func NewLongURLStored(storedValue string) LongURL { return LongURL{value: storedValue} }

@@ -319,6 +319,44 @@ func TestInternalErrorGeneric(t *testing.T) {
 	}
 }
 
+func TestCreateDeduplicatesLongURLs(t *testing.T) {
+	t.Run("second POST returns the existing code with 200 and does not persist again", func(t *testing.T) {
+		repo := &kit.FakeRepository{}
+		gen := &kit.FakeCodeGenerator{Seqs: []uint64{61}}
+		srv, _ := server(t, repo, gen, &kit.RecordingFinder{}, kit.NewFakeCache(), "https://sho.rt")
+
+		resp1, m1 := postJSON(t, srv, `{"url":"https://Example.com/a"}`)
+		if resp1.StatusCode != http.StatusCreated {
+			t.Fatalf("first: status = %d, want 201", resp1.StatusCode)
+		}
+
+		resp2, m2 := postJSON(t, srv, `{"url":"https://example.com/a"}`)
+		if resp2.StatusCode != http.StatusOK {
+			t.Fatalf("second: status = %d, want 200", resp2.StatusCode)
+		}
+		if m2["code"] != m1["code"] || m2["short_url"] != m1["short_url"] {
+			t.Fatalf("second: %v, want same code as first %v", m2, m1)
+		}
+		if len(repo.Saved) != 1 {
+			t.Fatalf("persisted %d urls, want 1", len(repo.Saved))
+		}
+	})
+	t.Run("trailing slash of bare host is canonical", func(t *testing.T) {
+		repo := &kit.FakeRepository{}
+		gen := &kit.FakeCodeGenerator{Seqs: []uint64{61}}
+		srv, _ := server(t, repo, gen, &kit.RecordingFinder{}, kit.NewFakeCache(), "https://sho.rt")
+
+		resp1, _ := postJSON(t, srv, `{"url":"https://example.com/"}`)
+		resp2, _ := postJSON(t, srv, `{"url":"https://example.com"}`)
+		if resp1.StatusCode != http.StatusCreated || resp2.StatusCode != http.StatusOK {
+			t.Fatalf("statuses = %d, %d; want 201, 200", resp1.StatusCode, resp2.StatusCode)
+		}
+		if len(repo.Saved) != 1 {
+			t.Fatalf("persisted %d urls, want 1", len(repo.Saved))
+		}
+	})
+}
+
 func TestKindTaxonomySanity(t *testing.T) {
 	if kind, _ := kinds.KindOf(redirect.NotFound); kind != kinds.NotFound {
 		t.Fatalf("NotFound classified %+v, want NotFound kind", kind)

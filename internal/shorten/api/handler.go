@@ -38,7 +38,11 @@ func (h *Handler) Create(c *gin.Context) {
 		return
 	}
 
-	c.JSON(http.StatusCreated, dto.CreateResponse{
+	status := http.StatusCreated
+	if !su.Created {
+		status = http.StatusOK
+	}
+	c.JSON(status, dto.CreateResponse{
 		Code:     su.Code(),
 		ShortURL: h.baseURL + "/" + su.Code(),
 	})

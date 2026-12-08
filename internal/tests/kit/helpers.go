@@ -14,6 +14,7 @@ import (
 	redirectapi "urlshortener/internal/redirect/api"
 	"urlshortener/internal/shorten"
 	shortenapi "urlshortener/internal/shorten/api"
+	"urlshortener/internal/shorten/valueobjects"
 )
 
 // Compose wires the full HTTP stack over arbitrary persistence implementations.
@@ -53,6 +54,16 @@ func (f *FakeRepository) Save(_ context.Context, su shorten.ShortURL) error {
 	}
 	f.Saved = append(f.Saved, su)
 	return nil
+}
+
+// FindExisting scans the recorded saves for a matching canonical target.
+func (f *FakeRepository) FindExisting(_ context.Context, canonicalTarget string) (shorten.ShortURL, bool, error) {
+	for _, su := range f.Saved {
+		if target, err := valueobjects.NewLongURL(su.Target()); err == nil && target.Canonical() == canonicalTarget {
+			return su, true, nil
+		}
+	}
+	return shorten.ShortURL{}, false, nil
 }
 
 // FakeCodeGenerator hands out canned sequence values.
