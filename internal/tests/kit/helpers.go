@@ -9,21 +9,29 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"urlshortener/internal/api"
+	"urlshortener/internal/api/middleware"
 	"urlshortener/internal/errors"
 	"urlshortener/internal/redirect"
 	redirectapi "urlshortener/internal/redirect/api"
 	"urlshortener/internal/shorten"
 	shortenapi "urlshortener/internal/shorten/api"
+	"urlshortener/internal/shorten/valueobjects"
 )
 
 // Compose wires the full HTTP stack over arbitrary persistence implementations.
 func Compose(t *testing.T, repo shorten.Repository, gen shorten.CodeGenerator, finder redirect.Finder, cache redirect.Cache, baseURL string) *gin.Engine {
+	return ComposeSecured(t, repo, gen, finder, cache, baseURL, nil, 0)
+}
+
+// ComposeSecured wires the stack with the S7 guards: a bearer allowlist and a per-key RPM quota.
+func ComposeSecured(t *testing.T, repo shorten.Repository, gen shorten.CodeGenerator, finder redirect.Finder, cache redirect.Cache, baseURL string, apiKeys []string, rpm int) *gin.Engine {
 	t.Helper()
 
 	shortenUC := shorten.NewUseCase(repo, gen)
 	redirectUC := redirect.NewUseCase(finder, cache)
 	router := api.NewRouter(nil)
-	api.MountShorten(router, shortenapi.NewHandler(shortenUC, baseURL))
+	api.MountShorten(router, shortenapi.NewHandler(shortenUC, baseURL),
+		middleware.BearerAuth(apiKeys), middleware.RateLimit(rpm))
 	api.MountRedirect(router, redirectapi.NewHandler(redirectUC))
 	return router
 }
@@ -55,19 +63,29 @@ func (f *FakeRepository) Save(_ context.Context, su shorten.ShortURL) error {
 	return nil
 }
 
-// FakeCodeGenerator hands out canned sequence values.
+// FindExisting scans the recorded saves for a matching canonical target.
+func (f *FakeRepository) FindExisting(_ context.Context, canonicalTarget string) (shorten.ShortURL, bool, error) {
+	for _, su := range f.Saved {
+		if target, err := valueobjects.NewLongURL(su.Target()); err == nil && target.Canonical() == canonicalTarget {
+			return su, true, nil
+		}
+	}
+	return shorten.ShortURL{}, false, nil
+}
+
+// FakeCodeGenerator hands out canned random codes.
 type FakeCodeGenerator struct {
-	Seqs  []uint64
+	Codes []string
 	calls int
 }
 
-func (f *FakeCodeGenerator) NextSequence() (uint64, error) {
+func (f *FakeCodeGenerator) NextCode(_ context.Context) (string, error) {
 	defer func() { f.calls++ }()
-	if f.calls >= len(f.Seqs) {
-		return 0, errors.Declare(errors.Internal, "sequence exhausted in test")
+	if f.calls >= len(f.Codes) {
+		return "", errors.Declare(errors.Internal, "random codes exhausted in test")
 	}
-	return f.Seqs[f.calls], nil
+	return f.Codes[f.calls], nil
 }
 
-// CallsSeen is the exported count of NextSequence invocations.
+// CallsSeen is the exported count of NextCode invocations.
 func (f *FakeCodeGenerator) CallsSeen() int { return f.calls }

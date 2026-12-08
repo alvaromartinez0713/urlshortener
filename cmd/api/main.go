@@ -16,10 +16,14 @@ import (
 
 	cachecfg "urlshortener/internal/drivers/cache"
 	"urlshortener/internal/drivers/postgres"
+	redisdriver "urlshortener/internal/drivers/redis"
 
 	"urlshortener/internal/api"
+	"urlshortener/internal/api/middleware"
 	"urlshortener/internal/api/requestctx"
 	"urlshortener/internal/config"
+	"urlshortener/internal/drivers/codegen"
+	"urlshortener/internal/observability"
 
 	"urlshortener/internal/redirect"
 	redirectapi "urlshortener/internal/redirect/api"
@@ -29,6 +33,11 @@ import (
 	shortenapi "urlshortener/internal/shorten/api"
 	shortendata "urlshortener/internal/shorten/data"
 )
+
+// defaultCodeLength is the production short-code length (7 base62 chars ≈
+// 3.5e12 possibilities); at ~1000 writes/s a birthday collision arrives about
+// every 8 days and costs one bounded retry.
+const defaultCodeLength = 7
 
 func main() {
 	logger := newLogger()
@@ -56,7 +65,10 @@ func run(logger *slog.Logger) error {
 	}
 	defer pool.Close()
 
-	router := buildRouter(logger, pool, cfg.BaseURL, cfg.CacheTTL, cfg.CacheMaxEntries)
+	router, err := buildRouter(logger, pool, cfg)
+	if err != nil {
+		return err
+	}
 	return serve(logger, router, cfg.Port)
 }
 
@@ -75,17 +87,45 @@ func newLogger() *slog.Logger {
 	return logger
 }
 
-func buildRouter(logger *slog.Logger, pool *pgxpool.Pool, baseURL string, cacheTTL time.Duration, cacheMaxEntries int) http.Handler {
+func buildRouter(logger *slog.Logger, pool *pgxpool.Pool, cfg config.Config) (http.Handler, error) {
 	shortenRepo := shortendata.NewPostgresRepository(pool)
-	cacheAdapter := cachecfg.NewMemory(cacheTTL, cacheMaxEntries)
-	shortenUseCase := shorten.NewUseCase(shortenRepo, shortenRepo)
+	gen, err := codegen.NewRandomCodeGenerator(defaultCodeLength)
+	if err != nil {
+		return nil, err
+	}
+	shortenUseCase := shorten.NewUseCase(shortenRepo, gen)
 	redirectRepo := redirectdata.NewPostgresFinder(pool)
-	redirectUseCase := redirect.NewUseCase(redirectRepo, cacheAdapter)
+	cacheAdapter, err := newCacheEngine(context.Background(), cfg, cfg.CacheTTL, cfg.CacheMaxEntries)
+	if err != nil {
+		return nil, err
+	}
+	redirectUseCase := redirect.NewUseCase(redirectRepo, cacheAdapter).
+		WithMeter(observability.RedirectMeter{})
 
 	router := api.NewRouter(logger)
-	api.MountShorten(router, shortenapi.NewHandler(shortenUseCase, baseURL))
+	api.MountReadiness(router, pool)
+	api.MountMetrics(router)
+	api.MountShorten(router, shortenapi.NewHandler(shortenUseCase, cfg.BaseURL),
+		middleware.BearerAuth(cfg.APIKeys), middleware.RateLimit(cfg.RateLimitRPM))
 	api.MountRedirect(router, redirectapi.NewHandler(redirectUseCase))
-	return router
+	return router,
+		nil
+}
+
+// newCacheEngine selects the cache backing the redirect read path:
+// Redis when REDIS_ADDR is set (shared across replicas), else the in-process
+// engine. A configured but unreachable Redis fails startup (fail fast),
+// because silent degradation already covers runtime outages.
+func newCacheEngine(ctx context.Context, cfg config.Config, ttl time.Duration, maxEntries int) (redirect.Cache, error) {
+	if cfg.RedisAddr == "" {
+		return cachecfg.NewMemory(ttl, maxEntries), nil
+	}
+	engine, err := redisdriver.New(ctx, cfg.RedisAddr, cfg.RedisPassword, ttl, maxEntries)
+	if err != nil {
+		return nil, err
+	}
+	slog.Info("cache using shared redis", slog.String("addr", cfg.RedisAddr))
+	return engine, nil
 }
 
 func serve(logger *slog.Logger, handler http.Handler, port string) error {

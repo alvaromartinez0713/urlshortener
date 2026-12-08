@@ -107,6 +107,24 @@ func ProblemFor(kind kinds.Kind, classified error) Problem {
 			Type:   TypeURI("not-found"),
 			Detail: detail,
 		}
+	case kinds.Gone:
+		return Problem{
+			Status: http.StatusGone,
+			Type:   TypeURI("link-expired"),
+			Detail: detail,
+		}
+	case kinds.Unauthorized:
+		return Problem{
+			Status: http.StatusUnauthorized,
+			Type:   TypeURI("unauthorized"),
+			Detail: detail,
+		}
+	case kinds.RateLimited:
+		return Problem{
+			Status: http.StatusTooManyRequests,
+			Type:   TypeURI("rate-limited"),
+			Detail: detail,
+		}
 	default:
 		return GenericInternalProblem()
 	}

@@ -51,7 +51,7 @@ func bodyString(t *testing.T, resp *http.Response) string {
 
 func TestCreateHappyPath(t *testing.T) {
 	repo := &kit.FakeRepository{}
-	gen := &kit.FakeCodeGenerator{Seqs: []uint64{61}}
+	gen := &kit.FakeCodeGenerator{Codes: []string{"z"}}
 	srv, _ := server(t, repo, gen, &kit.RecordingFinder{}, kit.NewFakeCache(), "https://sho.rt")
 
 	resp, m := postJSON(t, srv, `{"url":"https://example.com/a/b?x=1"}`)
@@ -68,7 +68,7 @@ func TestCreateHappyPath(t *testing.T) {
 
 func TestCreateTrailingSlashBaseURL(t *testing.T) {
 	repo := &kit.FakeRepository{}
-	gen := &kit.FakeCodeGenerator{Seqs: []uint64{10}}
+	gen := &kit.FakeCodeGenerator{Codes: []string{"A"}}
 	srv, _ := server(t, repo, gen, &kit.RecordingFinder{}, kit.NewFakeCache(), "https://sho.rt/")
 	_, m := postJSON(t, srv, `{"url":"https://example.com"}`)
 	if m["short_url"] != "https://sho.rt/A" {
@@ -78,7 +78,7 @@ func TestCreateTrailingSlashBaseURL(t *testing.T) {
 
 func TestCreateMalformedJSON(t *testing.T) {
 	repo := &kit.FakeRepository{}
-	gen := &kit.FakeCodeGenerator{Seqs: []uint64{0}}
+	gen := &kit.FakeCodeGenerator{Codes: []string{"0"}}
 	srv, _ := server(t, repo, gen, &kit.RecordingFinder{}, kit.NewFakeCache(), "https://sho.rt")
 
 	resp, m := postJSON(t, srv, `{not json`)
@@ -98,7 +98,7 @@ func TestCreateMalformedJSON(t *testing.T) {
 
 func TestInvalidURLInputs(t *testing.T) {
 	repo := &kit.FakeRepository{}
-	gen := &kit.FakeCodeGenerator{Seqs: []uint64{0, 1, 2, 3, 4}}
+	gen := &kit.FakeCodeGenerator{Codes: []string{"z", "z", "z", "z", "z"}}
 	srv, _ := server(t, repo, gen, &kit.RecordingFinder{}, kit.NewFakeCache(), "https://sho.rt")
 
 	for _, tc := range []struct {
@@ -129,7 +129,7 @@ func TestInvalidURLInputs(t *testing.T) {
 
 func TestCollisionRetryBounded(t *testing.T) {
 	t.Run("recovers after collisions", func(t *testing.T) {
-		gen := &kit.FakeCodeGenerator{Seqs: []uint64{1, 2, 3}}
+		gen := &kit.FakeCodeGenerator{Codes: []string{"A", "B", "C"}}
 		repo := &kit.FakeRepository{SaveErrs: []error{shorten.ErrCodeCollision, shorten.ErrCodeCollision}}
 		srv, _ := server(t, repo, gen, &kit.RecordingFinder{}, kit.NewFakeCache(), "https://sho.rt")
 		resp, _ := postJSON(t, srv, `{"url":"https://example.com/x"}`)
@@ -138,7 +138,7 @@ func TestCollisionRetryBounded(t *testing.T) {
 		}
 	})
 	t.Run("exhausts to 500 internal", func(t *testing.T) {
-		gen := &kit.FakeCodeGenerator{Seqs: []uint64{1, 2, 3, 4}}
+		gen := &kit.FakeCodeGenerator{Codes: []string{"A", "B", "C"}}
 		repo := &kit.FakeRepository{SaveErrs: []error{
 			shorten.ErrCodeCollision, shorten.ErrCodeCollision, shorten.ErrCodeCollision,
 		}}
@@ -158,7 +158,7 @@ func TestCollisionRetryBounded(t *testing.T) {
 
 func TestRedirectKnownCode(t *testing.T) {
 	finder := (&kit.RecordingFinder{}).Solved("abc", "https://example.com/target")
-	srv, _ := server(t, &kit.FakeRepository{}, &kit.FakeCodeGenerator{Seqs: []uint64{1}}, finder, kit.NewFakeCache(), "https://sho.rt")
+	srv, _ := server(t, &kit.FakeRepository{}, &kit.FakeCodeGenerator{Codes: []string{"A"}}, finder, kit.NewFakeCache(), "https://sho.rt")
 
 	client := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	resp, err := client.Get(srv.URL + "/abc")
@@ -176,7 +176,7 @@ func TestRedirectKnownCode(t *testing.T) {
 
 func TestRedirectUnknownCode(t *testing.T) {
 	finder := &kit.RecordingFinder{}
-	srv, _ := server(t, &kit.FakeRepository{}, &kit.FakeCodeGenerator{Seqs: []uint64{1}}, finder, kit.NewFakeCache(), "https://sho.rt")
+	srv, _ := server(t, &kit.FakeRepository{}, &kit.FakeCodeGenerator{Codes: []string{"A"}}, finder, kit.NewFakeCache(), "https://sho.rt")
 
 	client := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	resp, err := client.Get(srv.URL + "/zzzzzzz")
@@ -200,7 +200,7 @@ func TestRedirectUnknownCode(t *testing.T) {
 func TestRedirectImpossibleCodeNeverTouchesReadPath(t *testing.T) {
 	finder := &kit.RecordingFinder{}
 	cache := kit.NewFakeCache()
-	srv, _ := server(t, &kit.FakeRepository{}, &kit.FakeCodeGenerator{Seqs: []uint64{1}}, finder, cache, "https://sho.rt")
+	srv, _ := server(t, &kit.FakeRepository{}, &kit.FakeCodeGenerator{Codes: []string{"A"}}, finder, cache, "https://sho.rt")
 
 	client := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	resp, err := client.Get(srv.URL + "/n0t-base62!")
@@ -223,7 +223,7 @@ func TestCacheFirstRead(t *testing.T) {
 	finder := (&kit.RecordingFinder{}).Solved("abc", "https://example.com/t")
 	cache := kit.NewFakeCache()
 	cache.Prime("abc", "https://example.com/cached")
-	srv, _ := server(t, &kit.FakeRepository{}, &kit.FakeCodeGenerator{Seqs: []uint64{1}}, finder, cache, "https://sho.rt")
+	srv, _ := server(t, &kit.FakeRepository{}, &kit.FakeCodeGenerator{Codes: []string{"A"}}, finder, cache, "https://sho.rt")
 
 	client := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	resp, err := client.Get(srv.URL + "/abc")
@@ -244,7 +244,7 @@ func TestCacheSilentDegrade(t *testing.T) {
 	cache := kit.NewFakeCache()
 	cache.GetErr = kit.ErrOnlyErr
 	cache.PutErr = kit.ErrOnlyErr
-	srv, _ := server(t, &kit.FakeRepository{}, &kit.FakeCodeGenerator{Seqs: []uint64{1}}, finder, cache, "https://sho.rt")
+	srv, _ := server(t, &kit.FakeRepository{}, &kit.FakeCodeGenerator{Codes: []string{"A"}}, finder, cache, "https://sho.rt")
 
 	client := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	resp, err := client.Get(srv.URL + "/abc")
@@ -262,7 +262,7 @@ func TestCacheSilentDegrade(t *testing.T) {
 
 func TestCrossCuttingResponses(t *testing.T) {
 	repo := &kit.FakeRepository{}
-	gen := &kit.FakeCodeGenerator{Seqs: []uint64{1}}
+	gen := &kit.FakeCodeGenerator{Codes: []string{"A"}}
 	srv, _ := server(t, repo, gen, &kit.RecordingFinder{}, kit.NewFakeCache(), "https://sho.rt")
 
 	t.Run("healthz", func(t *testing.T) {
@@ -304,7 +304,7 @@ func TestCrossCuttingResponses(t *testing.T) {
 
 func TestInternalErrorGeneric(t *testing.T) {
 	repo := &kit.FakeRepository{SaveErrs: []error{kit.ErrOnlyErr}}
-	gen := &kit.FakeCodeGenerator{Seqs: []uint64{1}}
+	gen := &kit.FakeCodeGenerator{Codes: []string{"A"}}
 	srv, _ := server(t, repo, gen, &kit.RecordingFinder{}, kit.NewFakeCache(), "https://sho.rt")
 
 	resp, m := postJSON(t, srv, `{"url":"https://example.com/ok"}`)
@@ -317,6 +317,44 @@ func TestInternalErrorGeneric(t *testing.T) {
 	if strings.Contains(fmt.Sprint(m), "connection reset") {
 		t.Fatalf("internal error text leaked: %v", m)
 	}
+}
+
+func TestCreateDeduplicatesLongURLs(t *testing.T) {
+	t.Run("second POST returns the existing code with 200 and does not persist again", func(t *testing.T) {
+		repo := &kit.FakeRepository{}
+		gen := &kit.FakeCodeGenerator{Codes: []string{"z"}}
+		srv, _ := server(t, repo, gen, &kit.RecordingFinder{}, kit.NewFakeCache(), "https://sho.rt")
+
+		resp1, m1 := postJSON(t, srv, `{"url":"https://Example.com/a"}`)
+		if resp1.StatusCode != http.StatusCreated {
+			t.Fatalf("first: status = %d, want 201", resp1.StatusCode)
+		}
+
+		resp2, m2 := postJSON(t, srv, `{"url":"https://example.com/a"}`)
+		if resp2.StatusCode != http.StatusOK {
+			t.Fatalf("second: status = %d, want 200", resp2.StatusCode)
+		}
+		if m2["code"] != m1["code"] || m2["short_url"] != m1["short_url"] {
+			t.Fatalf("second: %v, want same code as first %v", m2, m1)
+		}
+		if len(repo.Saved) != 1 {
+			t.Fatalf("persisted %d urls, want 1", len(repo.Saved))
+		}
+	})
+	t.Run("trailing slash of bare host is canonical", func(t *testing.T) {
+		repo := &kit.FakeRepository{}
+		gen := &kit.FakeCodeGenerator{Codes: []string{"z"}}
+		srv, _ := server(t, repo, gen, &kit.RecordingFinder{}, kit.NewFakeCache(), "https://sho.rt")
+
+		resp1, _ := postJSON(t, srv, `{"url":"https://example.com/"}`)
+		resp2, _ := postJSON(t, srv, `{"url":"https://example.com"}`)
+		if resp1.StatusCode != http.StatusCreated || resp2.StatusCode != http.StatusOK {
+			t.Fatalf("statuses = %d, %d; want 201, 200", resp1.StatusCode, resp2.StatusCode)
+		}
+		if len(repo.Saved) != 1 {
+			t.Fatalf("persisted %d urls, want 1", len(repo.Saved))
+		}
+	})
 }
 
 func TestKindTaxonomySanity(t *testing.T) {

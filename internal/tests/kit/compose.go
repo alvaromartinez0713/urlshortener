@@ -7,7 +7,9 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"urlshortener/internal/api"
+	"urlshortener/internal/api/middleware"
 	cachecfg "urlshortener/internal/drivers/cache"
+	"urlshortener/internal/drivers/codegen"
 	"urlshortener/internal/drivers/postgres"
 	"urlshortener/internal/redirect"
 	redirectapi "urlshortener/internal/redirect/api"
@@ -34,10 +36,15 @@ func ComposeReal(t *testing.T, databaseURL, baseURL string) *gin.Engine {
 	cache := cachecfg.NewMemory(0, 0)
 	finder := redirectdata.NewPostgresFinder(pool)
 
-	shortenUC := shorten.NewUseCase(repo, repo)
+	gen, err := codegen.NewRandomCodeGenerator(7)
+	if err != nil {
+		t.Fatalf("codegen: %v", err)
+	}
+	shortenUC := shorten.NewUseCase(repo, gen)
 	redirectUC := redirect.NewUseCase(finder, cache)
 	router := api.NewRouter(nil)
-	api.MountShorten(router, shortenapi.NewHandler(shortenUC, baseURL))
+	api.MountShorten(router, shortenapi.NewHandler(shortenUC, baseURL),
+		middleware.BearerAuth(nil), middleware.RateLimit(0))
 	api.MountRedirect(router, redirectapi.NewHandler(redirectUC))
 	return router
 }
