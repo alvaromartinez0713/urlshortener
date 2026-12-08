@@ -43,6 +43,12 @@ type Config struct {
 
 	// MigrateTimeout bounds applying the embedded database migrations from MIGRATE_TIMEOUT (default 30s).
 	MigrateTimeout time.Duration
+
+	// RedisAddr is the Redis address (host:port) from REDIS_ADDR. Empty selects the in-process cache.
+	RedisAddr string
+
+	// RedisPassword is the optional Redis AUTH password from REDIS_PASSWORD.
+	RedisPassword string
 }
 
 // Load reads configuration from the environment, returning an error for missing or malformed values.
@@ -100,6 +106,9 @@ func Load() (Config, error) {
 	}
 	cfg.ConnectTimeout = connectTimeout
 	cfg.MigrateTimeout = migrateTimeout
+
+	cfg.RedisAddr = os.Getenv("REDIS_ADDR")
+	cfg.RedisPassword = os.Getenv("REDIS_PASSWORD")
 
 	return cfg, nil
 }
