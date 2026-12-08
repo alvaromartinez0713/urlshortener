@@ -18,11 +18,35 @@ type fakePinger struct{ err error }
 
 func (f fakePinger) Ping(ctx context.Context) error { return f.err }
 
+// recordingObserver captures the request observations the middleware reports
+// through its port, without the adapter depending on any metrics library.
+type recordingObserver struct {
+	methods []string
+	routes  []string
+	calls   int
+}
+
+func (o *recordingObserver) ObserveRequest(method, route string, _ int, _ float64) {
+	o.calls++
+	o.methods = append(o.methods, method)
+	o.routes = append(o.routes, route)
+}
+
 func newTestRouter(pinger Pinger) http.Handler {
+	return newTestRouterWith(pinger, nil)
+}
+
+// stubMetricsHandler stands in for the injected metrics handler; the adapter
+// only has to mount whatever it receives.
+var stubMetricsHandler http.Handler = http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+	_, _ = w.Write([]byte("# serves the injected registry\n"))
+})
+
+func newTestRouterWith(pinger Pinger, observer *recordingObserver) http.Handler {
 	gin.SetMode(gin.TestMode)
-	router := NewRouter(slog.New(slog.NewTextHandler(os.Stdout, nil)))
+	router := NewRouter(slog.New(slog.NewTextHandler(os.Stdout, nil)), observer)
 	MountReadiness(router, pinger)
-	MountMetrics(router)
+	MountMetrics(router, stubMetricsHandler)
 	return router
 }
 
@@ -61,15 +85,44 @@ func TestReadyzUnavailable(t *testing.T) {
 	}
 }
 
-// TestMetricsServesPrometheus verifies that /metrics exposes the registry and that the request middleware records.
-func TestMetricsServesPrometheus(t *testing.T) {
-	h := newTestRouter(fakePinger{})
-	_ = do(t, h, http.MethodGet, "/healthz") // a request so the middleware records
-	rec := do(t, h, http.MethodGet, "/metrics")
+// TestMetricsMountsInjectedHandler pins the wiring: /metrics serves exactly the
+// handler the composition root injects, without this adapter knowing the library.
+func TestMetricsMountsInjectedHandler(t *testing.T) {
+	rec := do(t, newTestRouter(fakePinger{}), http.MethodGet, "/metrics")
 	if rec.Code != http.StatusOK {
 		t.Fatalf("metrics: status = %d, want 200", rec.Code)
 	}
-	if body := rec.Body.String(); !strings.Contains(body, "urlshortener_request") {
-		t.Fatalf("metrics does not expose the urlshortener_request metric: %q", body)
+	if body := rec.Body.String(); !strings.Contains(body, "serves the injected registry") {
+		t.Fatalf("metrics did not mount the injected handler: %q", body)
+	}
+}
+
+// TestMiddlewareReportsToInjectedObserver pins the injection contract: the
+// router reports every finished request to the observer the composition root
+// supplies, with the matched route pattern and the final status.
+func TestMiddlewareReportsToInjectedObserver(t *testing.T) {
+	obs := &recordingObserver{}
+	h := newTestRouterWith(fakePinger{}, obs)
+
+	do(t, h, http.MethodGet, "/healthz")
+	do(t, h, http.MethodGet, "/readyz")
+
+	if obs.calls != 2 {
+		t.Fatalf("observer calls = %d, want 2", obs.calls)
+	}
+	if obs.methods[0] != http.MethodGet || obs.routes[0] != "/healthz" {
+		t.Fatalf("first observation = (%s, %s), want (GET, /healthz)", obs.methods[0], obs.routes[0])
+	}
+	if obs.routes[1] != "/readyz" {
+		t.Fatalf("second route = %q, want /readyz", obs.routes[1])
+	}
+}
+
+// TestMiddlewareWithoutObserverIsNoop verifies a nil observer leaves the router
+// fully functional, which is what tests and metric-free deployments rely on.
+func TestMiddlewareWithoutObserverIsNoop(t *testing.T) {
+	rec := do(t, newTestRouter(fakePinger{}), http.MethodGet, "/healthz")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("nil observer broke routing: status = %d", rec.Code)
 	}
 }

@@ -42,7 +42,7 @@ func ComposeReal(t *testing.T, databaseURL, baseURL string) *gin.Engine {
 	}
 	shortenUC := shorten.NewUseCase(repo, gen)
 	redirectUC := redirect.NewUseCase(finder, cache)
-	router := api.NewRouter(nil)
+	router := api.NewRouter(nil, nil)
 	api.MountShorten(router, shortenapi.NewHandler(shortenUC, baseURL),
 		middleware.BearerAuth(nil), middleware.RateLimit(0))
 	api.MountRedirect(router, redirectapi.NewHandler(redirectUC))

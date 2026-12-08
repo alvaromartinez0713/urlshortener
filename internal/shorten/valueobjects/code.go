@@ -39,6 +39,10 @@ func Base62Encode(value uint64) string {
 	return string(digits)
 }
 
+// Base62Alphabet returns the alphabet the encoder shares with the random code
+// generator, so both read from a single source instead of keeping copies.
+func Base62Alphabet() string { return base62Alphabet }
+
 // IsPossibleCode reports whether code could have been produced by Base62Encode.
 func IsPossibleCode(code string) bool {
 	if code == "" {
